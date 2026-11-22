@@ -26,8 +26,26 @@ export function AuthProvider({ children }) {
   const hasOAuthCallback = typeof window !== 'undefined' && (
     window.location.hash.includes('access_token=') ||
     window.location.hash.includes('error=') ||
-    window.location.search.includes('code=')
+    window.location.search.includes('code=') ||
+    window.location.search.includes('error=')
   );
+
+  // Extract explicit OAuth error message if present in URL
+  const [oauthError, setOauthError] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash;
+      const search = window.location.search;
+      if (hash.includes('error=')) {
+        const params = new URLSearchParams(hash.replace(/^#/, ''));
+        return params.get('error_description') || params.get('error') || '';
+      }
+      if (search.includes('error=')) {
+        const params = new URLSearchParams(search);
+        return params.get('error_description') || params.get('error') || '';
+      }
+    }
+    return '';
+  });
 
   const [loading, setLoading] = useState(true);
 
@@ -70,59 +88,110 @@ export function AuthProvider({ children }) {
     };
   }, [token, hasOAuthCallback]);
 
-  // Listen for Supabase OAuth redirects (Google Login)
+  // Synchronize authenticated Supabase session with our backend and database
+  const syncSessionWithBackend = async (session) => {
+    if (!session?.user || !session?.access_token) return;
+
+    const supaUser = session.user;
+    const email = supaUser.email;
+    const name =
+      supaUser.user_metadata?.full_name ||
+      supaUser.user_metadata?.name ||
+      supaUser.user_metadata?.user_name ||
+      email?.split('@')[0];
+    const avatar =
+      supaUser.user_metadata?.avatar_url ||
+      supaUser.user_metadata?.picture ||
+      null;
+
+    if (!email) return;
+
+    try {
+      setLoading(true);
+      const syncRes = await authService.syncSupabaseUser({
+        supabaseToken: session.access_token,
+        email,
+        name,
+        avatar,
+        supabaseId: supaUser.id
+      });
+
+      if (syncRes.success && syncRes.token) {
+        setToken(syncRes.token);
+        setUser(syncRes.user);
+        localStorage.setItem('expiry_token', syncRes.token);
+        localStorage.setItem('expiry_user', JSON.stringify(syncRes.user));
+        setOauthError('');
+
+        // Clean URL hash and query parameters
+        if (typeof window !== 'undefined') {
+          const cleanPath = window.location.pathname;
+          window.history.replaceState({}, document.title, cleanPath);
+
+          // Route to dashboard if currently on landing or login page
+          if (cleanPath === '/' || cleanPath === '/login' || cleanPath === '/register') {
+            window.location.href = '/dashboard';
+          }
+        }
+      }
+    } catch (syncErr) {
+      console.error('Failed to sync Supabase user with backend:', syncErr);
+      const errMsg =
+        syncErr.response?.data?.message ||
+        syncErr.message ||
+        'Failed to sync Google account with database.';
+      setOauthError(errMsg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Listen for Supabase OAuth redirects (Google Login) & handle PKCE flow
   useEffect(() => {
     let timeoutId = null;
+    let isCancelled = false;
+
     if (hasOAuthCallback) {
       // Safety timeout in case OAuth is cancelled or network fails
       timeoutId = setTimeout(() => {
-        setLoading(false);
-      }, 7000);
+        if (!isCancelled) setLoading(false);
+      }, 9000);
     }
 
-    const unsubscribe = onSupabaseAuthStateChange(async (event, session) => {
-      if (session?.user && session?.access_token && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION')) {
-        const supaUser = session.user;
-        const email = supaUser.email;
-        const name =
-          supaUser.user_metadata?.full_name ||
-          supaUser.user_metadata?.name ||
-          supaUser.user_metadata?.user_name ||
-          email?.split('@')[0];
-        const avatar =
-          supaUser.user_metadata?.avatar_url ||
-          supaUser.user_metadata?.picture ||
-          null;
+    // 1. Direct PKCE code exchange if ?code= is present in URL
+    async function checkPKCEorActiveSession() {
+      try {
+        const client = getSupabaseClient();
+        if (!client) return;
 
-        if (email) {
-          try {
-            setLoading(true);
-            const syncRes = await authService.syncSupabaseUser({
-              supabaseToken: session.access_token,
-              email,
-              name,
-              avatar,
-              supabaseId: supaUser.id
-            });
-
-            if (syncRes.success && syncRes.token) {
-              setToken(syncRes.token);
-              setUser(syncRes.user);
-              localStorage.setItem('expiry_token', syncRes.token);
-              localStorage.setItem('expiry_user', JSON.stringify(syncRes.user));
-
-              // Clean URL hash after successful OAuth redirect
-              if (window.location.hash.includes('access_token')) {
-                window.history.replaceState({}, document.title, window.location.pathname);
-              }
+        if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
+          const params = new URLSearchParams(window.location.search);
+          const code = params.get('code');
+          if (code) {
+            const { data, error } = await client.auth.exchangeCodeForSession(code);
+            if (data?.session && !isCancelled) {
+              await syncSessionWithBackend(data.session);
+              return;
             }
-          } catch (syncErr) {
-            console.error('Failed to sync Supabase user with backend:', syncErr);
-          } finally {
-            if (timeoutId) clearTimeout(timeoutId);
-            setLoading(false);
           }
         }
+
+        // Also check if an active session already exists in client
+        const session = await getSupabaseSession();
+        if (session?.user && session?.access_token && !isCancelled) {
+          await syncSessionWithBackend(session);
+        }
+      } catch (err) {
+        console.warn('PKCE/session check error:', err);
+      }
+    }
+
+    checkPKCEorActiveSession();
+
+    // 2. Auth State Listener
+    const unsubscribe = onSupabaseAuthStateChange(async (event, session) => {
+      if (session?.user && session?.access_token) {
+        await syncSessionWithBackend(session);
       } else if (hasOAuthCallback && event !== 'INITIAL_SESSION') {
         if (timeoutId) clearTimeout(timeoutId);
         setLoading(false);
@@ -130,6 +199,7 @@ export function AuthProvider({ children }) {
     });
 
     return () => {
+      isCancelled = true;
       if (timeoutId) clearTimeout(timeoutId);
       unsubscribe();
     };
@@ -188,6 +258,8 @@ export function AuthProvider({ children }) {
         isSupabaseConfigured,
         saveSupabaseCredentials,
         getSupabaseCredentials,
+        oauthError,
+        setOauthError,
         logout,
         updateUser
       }}

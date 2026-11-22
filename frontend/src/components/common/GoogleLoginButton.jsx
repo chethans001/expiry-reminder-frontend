@@ -3,14 +3,17 @@ import { useAuth } from '../../context/AuthContext';
 import SupabaseSetupModal from './SupabaseSetupModal';
 
 export default function GoogleLoginButton({ label = 'Continue with Google', className = '' }) {
-  const { loginWithGoogle, isSupabaseConfigured } = useAuth();
+  const { loginWithGoogle, isSupabaseConfigured, oauthError, setOauthError } = useAuth();
   const [loading, setLoading] = useState(false);
   const [showSetupModal, setShowSetupModal] = useState(false);
   const [error, setError] = useState('');
 
+  const displayError = error || oauthError;
+
   const handleClick = async () => {
     try {
       setError('');
+      if (setOauthError) setOauthError('');
       if (!isSupabaseConfigured()) {
         setShowSetupModal(true);
         return;
@@ -74,9 +77,9 @@ export default function GoogleLoginButton({ label = 'Continue with Google', clas
           <span>{loading ? 'Connecting to Google...' : label}</span>
         </button>
 
-        {error && (
+        {displayError && (
           <p className="text-[11px] text-rose-500 mt-1.5 text-center leading-tight">
-            {error}
+            {displayError}
           </p>
         )}
       </div>

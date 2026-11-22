@@ -1,21 +1,36 @@
 import axios from 'axios';
 
+function cleanUrlVal(v) {
+  if (!v || typeof v !== 'string') return '';
+  return v.trim().replace(/^["']|["']$/g, '').trim();
+}
+
 /**
  * Resolves the backend API base URL.
  * Supports:
+ * - VITE_API_URL, VITE_BACKEND_URL, API_URL, BACKEND_URL, RENDER_EXTERNAL_URL
+ * - LocalStorage override ('backend_api_url') for easy configuration on deployed frontends
  * - Local development fallback: '/api' (proxied by Vite)
- * - Remote backend URL: e.g. 'https://my-backend.onrender.com' -> 'https://my-backend.onrender.com/api'
- * - Already suffixed URL: e.g. 'https://my-backend.onrender.com/api' -> 'https://my-backend.onrender.com/api'
  * - Correctly strips trailing slashes and prevents duplicate /api
  */
 export function getBaseApiUrl() {
-  const envUrl = import.meta.env.VITE_API_URL;
-  if (!envUrl || !envUrl.trim()) {
+  const envUrl = cleanUrlVal(
+    import.meta.env.VITE_API_URL ||
+    import.meta.env.VITE_BACKEND_URL ||
+    import.meta.env.API_URL ||
+    import.meta.env.BACKEND_URL ||
+    import.meta.env.RENDER_EXTERNAL_URL
+  );
+
+  const localUrl = typeof window !== 'undefined' ? cleanUrlVal(localStorage.getItem('backend_api_url')) : '';
+
+  const rawUrl = envUrl || localUrl;
+  if (!rawUrl) {
     return '/api';
   }
 
   // Remove all trailing slashes
-  let cleanUrl = envUrl.trim().replace(/\/+$/, '');
+  let cleanUrl = rawUrl.replace(/\/+$/, '');
 
   // If it already ends with /api, keep as is; otherwise append /api
   if (!cleanUrl.endsWith('/api')) {
@@ -23,6 +38,23 @@ export function getBaseApiUrl() {
   }
 
   return cleanUrl;
+}
+
+export function saveBackendApiUrl(url) {
+  if (typeof window !== 'undefined') {
+    if (url && url.trim()) {
+      localStorage.setItem('backend_api_url', cleanUrlVal(url));
+    } else {
+      localStorage.removeItem('backend_api_url');
+    }
+  }
+}
+
+export function getSavedBackendApiUrl() {
+  if (typeof window !== 'undefined') {
+    return cleanUrlVal(localStorage.getItem('backend_api_url')) || '';
+  }
+  return '';
 }
 
 /**
@@ -52,7 +84,8 @@ export function getAssetUrl(path) {
 
 const api = axios.create({
   baseURL: getBaseApiUrl(),
-  timeout: 25000,
+  // 60-second timeout to accommodate Render free-tier cold starts (spins down after 15 min idle)
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
   },

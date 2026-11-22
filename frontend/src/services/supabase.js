@@ -6,18 +6,33 @@ function cleanVal(v) {
 }
 
 // Retrieve Supabase URL & Anon Key from Vite build env or localStorage override
-// Public/anon keys are safe in browser code. Never place secret/service-role keys here.
+// Supports all common prefix variations (VITE_, SUPABASE_, NEXT_PUBLIC_, REACT_APP_)
 export function getSupabaseCredentials() {
-  const envUrl = cleanVal(import.meta.env.VITE_SUPABASE_URL);
+  const envUrl = cleanVal(
+    import.meta.env.VITE_SUPABASE_URL ||
+    import.meta.env.SUPABASE_URL ||
+    import.meta.env.NEXT_PUBLIC_SUPABASE_URL ||
+    import.meta.env.REACT_APP_SUPABASE_URL
+  );
+
   const envKey = cleanVal(
     import.meta.env.VITE_SUPABASE_ANON_KEY ||
-    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    import.meta.env.VITE_SUPABASE_KEY ||
+    import.meta.env.SUPABASE_ANON_KEY ||
+    import.meta.env.SUPABASE_KEY ||
+    import.meta.env.SUPABASE_PUBLISHABLE_KEY ||
+    import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    import.meta.env.REACT_APP_SUPABASE_ANON_KEY
   );
 
   const localUrl = typeof window !== 'undefined' ? cleanVal(localStorage.getItem('supabase_url')) : '';
   const localKey = typeof window !== 'undefined' ? cleanVal(localStorage.getItem('supabase_anon_key')) : '';
 
-  const url = envUrl || localUrl || '';
+  let url = envUrl || localUrl || '';
+  if (url) {
+    url = url.replace(/\/+$/, '');
+  }
   const anonKey = envKey || localKey || '';
 
   return { url, anonKey };
@@ -68,8 +83,10 @@ export function isSupabaseConfigured() {
 
 export function saveSupabaseCredentials(url, anonKey) {
   if (url && anonKey) {
-    localStorage.setItem('supabase_url', cleanVal(url));
-    localStorage.setItem('supabase_anon_key', cleanVal(anonKey));
+    const cleanUrl = cleanVal(url).replace(/\/+$/, '');
+    const cleanKey = cleanVal(anonKey);
+    localStorage.setItem('supabase_url', cleanUrl);
+    localStorage.setItem('supabase_anon_key', cleanKey);
     supabaseInstance = null; // Re-instantiate with new keys
     return getSupabaseClient();
   }
@@ -99,6 +116,12 @@ export async function signInWithGoogle() {
   });
 
   if (error) throw error;
+
+  // Ensure browser initiates redirect if client didn't navigate automatically
+  if (data?.url && typeof window !== 'undefined') {
+    window.location.assign(data.url);
+  }
+
   return data;
 }
 

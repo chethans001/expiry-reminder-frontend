@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import Modal from './Modal';
 import { useAuth } from '../../context/AuthContext';
-import { Shield, Key, Globe, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react';
+import { saveBackendApiUrl, getSavedBackendApiUrl, getBaseApiUrl } from '../../services/api';
+import { Shield, Key, Globe, CheckCircle2, AlertCircle, ExternalLink, Server } from 'lucide-react';
 
 export default function SupabaseSetupModal({ isOpen, onClose, onSuccess }) {
   const { getSupabaseCredentials, saveSupabaseCredentials } = useAuth();
@@ -9,8 +10,12 @@ export default function SupabaseSetupModal({ isOpen, onClose, onSuccess }) {
 
   const [url, setUrl] = useState(current.url || '');
   const [anonKey, setAnonKey] = useState(current.anonKey || '');
+  const [backendUrl, setBackendUrl] = useState(getSavedBackendApiUrl() || '');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+
+  const isProduction = typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1';
+  const showBackendField = isProduction && getBaseApiUrl() === '/api';
 
   const handleSave = (e) => {
     e.preventDefault();
@@ -26,6 +31,9 @@ export default function SupabaseSetupModal({ isOpen, onClose, onSuccess }) {
 
     try {
       saveSupabaseCredentials(url.trim(), anonKey.trim());
+      if (backendUrl.trim()) {
+        saveBackendApiUrl(backendUrl.trim());
+      }
       setSuccess(true);
       setError('');
       setTimeout(() => {
@@ -34,7 +42,7 @@ export default function SupabaseSetupModal({ isOpen, onClose, onSuccess }) {
       }, 800);
     } catch (err) {
       console.error(err);
-      setError('Failed to save Supabase credentials.');
+      setError('Failed to save credentials.');
     }
   };
 
@@ -108,6 +116,27 @@ export default function SupabaseSetupModal({ isOpen, onClose, onSuccess }) {
               <Key className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
             </div>
           </div>
+
+          {showBackendField && (
+            <div>
+              <label className="block text-xs font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1">
+                Render Backend URL (Required for Deployed App)
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="https://your-backend-api.onrender.com"
+                  value={backendUrl}
+                  onChange={(e) => setBackendUrl(e.target.value)}
+                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/20 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono"
+                />
+                <Server className="w-4 h-4 text-amber-500 absolute left-3 top-3" />
+              </div>
+              <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
+                Your frontend is on Vercel. Enter your Render backend URL so requests can reach the database.
+              </p>
+            </div>
+          )}
 
           <div className="text-[11px] text-slate-400 pt-1">
             <strong>Google OAuth Note:</strong> Ensure you added your domain/redirect URL (<code>{window.location.origin}/dashboard</code>) under <strong>Authentication &gt; URL Configuration</strong> in Supabase, and enabled the Google provider.
