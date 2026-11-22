@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import SupabaseSetupModal from './SupabaseSetupModal';
 
 export default function GoogleLoginButton({ label = 'Continue with Google', className = '' }) {
-  const { loginWithGoogle, isSupabaseConfigured, oauthError, setOauthError } = useAuth();
+  const { loginWithGoogle, isSupabaseConfigured, isBackendConfigured, oauthError, setOauthError, syncSessionWithBackend } = useAuth();
   const [loading, setLoading] = useState(false);
   const [showSetupModal, setShowSetupModal] = useState(false);
   const [error, setError] = useState('');
@@ -14,7 +14,7 @@ export default function GoogleLoginButton({ label = 'Continue with Google', clas
     try {
       setError('');
       if (setOauthError) setOauthError('');
-      if (!isSupabaseConfigured()) {
+      if (!isSupabaseConfigured() || !isBackendConfigured()) {
         setShowSetupModal(true);
         return;
       }
@@ -35,6 +35,8 @@ export default function GoogleLoginButton({ label = 'Continue with Google', clas
   const handleSetupSuccess = async () => {
     try {
       setLoading(true);
+      setError('');
+      if (setOauthError) setOauthError('');
       await loginWithGoogle();
     } catch (err) {
       console.error(err);
@@ -78,9 +80,20 @@ export default function GoogleLoginButton({ label = 'Continue with Google', clas
         </button>
 
         {displayError && (
-          <p className="text-[11px] text-rose-500 mt-1.5 text-center leading-tight">
-            {displayError}
-          </p>
+          <div className="mt-2 text-center space-y-1">
+            <p className="text-[11px] text-rose-500 leading-tight">
+              {displayError}
+            </p>
+            {(displayError.includes('Backend') || displayError.includes('405') || displayError.includes('Configure')) && (
+              <button
+                type="button"
+                onClick={() => setShowSetupModal(true)}
+                className="inline-block text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 underline hover:text-indigo-700 transition"
+              >
+                Configure Backend Connection
+              </button>
+            )}
+          </div>
         )}
       </div>
 

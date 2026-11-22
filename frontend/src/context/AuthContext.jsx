@@ -1,9 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
+import { isBackendConfigured, saveBackendApiUrl, getSavedBackendApiUrl } from '../services/api';
 import {
   signInWithGoogle,
   signOutSupabase,
   onSupabaseAuthStateChange,
+  getSupabaseSession,
+  getSupabaseClient,
   isSupabaseConfigured,
   saveSupabaseCredentials,
   getSupabaseCredentials
@@ -106,6 +109,14 @@ export function AuthProvider({ children }) {
 
     if (!email) return;
 
+    if (!isBackendConfigured()) {
+      setOauthError(
+        'Render Backend URL is not configured. Please add VITE_API_URL in your Vercel Project Settings (e.g. https://your-backend.onrender.com) and Redeploy, or click "Configure Backend".'
+      );
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       const syncRes = await authService.syncSupabaseUser({
@@ -136,10 +147,10 @@ export function AuthProvider({ children }) {
       }
     } catch (syncErr) {
       console.error('Failed to sync Supabase user with backend:', syncErr);
-      const errMsg =
-        syncErr.response?.data?.message ||
-        syncErr.message ||
-        'Failed to sync Google account with database.';
+      let errMsg = syncErr.response?.data?.message || syncErr.message;
+      if (syncErr.response?.status === 405 || errMsg?.includes('405')) {
+        errMsg = 'Render Backend URL is not connected on Vercel. In Vercel Project Settings, add VITE_API_URL set to your Render backend URL (e.g. https://your-backend.onrender.com) and Redeploy, or click "Configure Backend".';
+      }
       setOauthError(errMsg);
     } finally {
       setLoading(false);
@@ -258,6 +269,10 @@ export function AuthProvider({ children }) {
         isSupabaseConfigured,
         saveSupabaseCredentials,
         getSupabaseCredentials,
+        isBackendConfigured,
+        saveBackendApiUrl,
+        getSavedBackendApiUrl,
+        syncSessionWithBackend,
         oauthError,
         setOauthError,
         logout,

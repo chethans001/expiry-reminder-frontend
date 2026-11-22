@@ -58,6 +58,26 @@ export function getSavedBackendApiUrl() {
 }
 
 /**
+ * Checks whether the backend URL is properly configured.
+ * - On localhost: true (Vite proxy forwards /api to port 5000)
+ * - On deployed domains: requires an absolute http/https backend URL
+ */
+export function isBackendConfigured() {
+  if (typeof window === 'undefined') return true;
+  const host = window.location.hostname;
+  if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0') {
+    return true;
+  }
+
+  const base = getBaseApiUrl();
+  return Boolean(
+    base &&
+    (base.startsWith('http://') || base.startsWith('https://')) &&
+    !base.includes(host)
+  );
+}
+
+/**
  * Resolves uploaded asset URLs (e.g. product images stored in /uploads).
  * In production on Vercel, requests for /uploads must point to the Render backend origin.
  */
@@ -91,9 +111,10 @@ const api = axios.create({
   },
 });
 
-// Intercept request to add JWT authorization token
+// Intercept request to dynamically resolve latest base URL and add JWT authorization token
 api.interceptors.request.use(
   (config) => {
+    config.baseURL = getBaseApiUrl();
     const token = localStorage.getItem('expiry_token');
     // Only set Authorization if not explicitly set on the request (e.g., Supabase token header)
     if (token && !config.headers.Authorization) {
@@ -104,10 +125,18 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Intercept response to handle token expiration
+// Intercept response to handle token expiration and surface actionable Vercel/Render connection errors
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (error.response && error.response.status === 405) {
+      const msg = 'Render Backend URL is not connected. In your Vercel Project Settings, add VITE_API_URL set to your Render backend URL (e.g. https://your-backend.onrender.com) and Redeploy, or click Configure Backend.';
+      error.message = msg;
+      if (error.response.data && typeof error.response.data === 'object') {
+        error.response.data.message = msg;
+      }
+    }
+
     if (error.response && error.response.status === 401) {
       const path = typeof window !== 'undefined' ? window.location.pathname : '';
       const requestUrl = error.config?.url || '';

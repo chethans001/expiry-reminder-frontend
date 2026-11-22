@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import Modal from './Modal';
 import { useAuth } from '../../context/AuthContext';
-import { saveBackendApiUrl, getSavedBackendApiUrl, getBaseApiUrl } from '../../services/api';
+import { saveBackendApiUrl, getSavedBackendApiUrl, getBaseApiUrl, isBackendConfigured } from '../../services/api';
+import { getSupabaseSession } from '../../services/supabase';
 import { Shield, Key, Globe, CheckCircle2, AlertCircle, ExternalLink, Server } from 'lucide-react';
 
 export default function SupabaseSetupModal({ isOpen, onClose, onSuccess }) {
-  const { getSupabaseCredentials, saveSupabaseCredentials } = useAuth();
+  const { getSupabaseCredentials, saveSupabaseCredentials, syncSessionWithBackend } = useAuth();
   const current = getSupabaseCredentials();
 
   const [url, setUrl] = useState(current.url || '');
@@ -15,9 +16,9 @@ export default function SupabaseSetupModal({ isOpen, onClose, onSuccess }) {
   const [success, setSuccess] = useState(false);
 
   const isProduction = typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1';
-  const showBackendField = isProduction && getBaseApiUrl() === '/api';
+  const showBackendField = isProduction && (!isBackendConfigured() || !backendUrl || getBaseApiUrl() === '/api');
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!url.trim() || !anonKey.trim()) {
       setError('Please provide both your Supabase Project URL and Anon Key.');
@@ -29,6 +30,11 @@ export default function SupabaseSetupModal({ isOpen, onClose, onSuccess }) {
       return;
     }
 
+    if (showBackendField && !backendUrl.trim()) {
+      setError('Please enter your Render backend URL (e.g. https://your-backend.onrender.com).');
+      return;
+    }
+
     try {
       saveSupabaseCredentials(url.trim(), anonKey.trim());
       if (backendUrl.trim()) {
@@ -36,6 +42,13 @@ export default function SupabaseSetupModal({ isOpen, onClose, onSuccess }) {
       }
       setSuccess(true);
       setError('');
+
+      // If there is already an active Supabase session (e.g., returning from Google with status 405)
+      const existingSession = await getSupabaseSession();
+      if (existingSession && syncSessionWithBackend) {
+        await syncSessionWithBackend(existingSession);
+      }
+
       setTimeout(() => {
         onClose();
         if (onSuccess) onSuccess();
