@@ -116,7 +116,7 @@ api.interceptors.request.use(
   (config) => {
     config.baseURL = getBaseApiUrl();
     const token = localStorage.getItem('expiry_token');
-    // Only set Authorization if not explicitly set on the request (e.g., Supabase token header)
+    // Set Authorization header with JWT token if available
     if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -147,7 +147,10 @@ api.interceptors.response.use(
         path.includes('/forgot-password') ||
         path === '/';
 
-      if (!isAuthRequest && !isAuthPage) {
+      const currentToken = typeof window !== 'undefined' ? localStorage.getItem('expiry_token') : '';
+      const isLocalToken = Boolean(currentToken && currentToken.startsWith('local_token_'));
+
+      if (!isAuthRequest && !isAuthPage && !isLocalToken) {
         localStorage.removeItem('expiry_token');
         localStorage.removeItem('expiry_user');
         window.location.href = '/login?expired=true';

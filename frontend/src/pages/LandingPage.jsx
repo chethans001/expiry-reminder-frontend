@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import GoogleLoginButton from '../components/common/GoogleLoginButton';
 import {
   Clock,
   ShieldCheck,
@@ -75,15 +74,18 @@ export default function LandingPage() {
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5 max-w-md mx-auto">
-            <div className="w-full sm:w-auto flex-1">
-              <GoogleLoginButton label="Continue with Google" />
-            </div>
             <Link
               to="/register"
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-200 dark:shadow-none transition flex items-center justify-center gap-1.5"
+              className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-200 dark:shadow-none transition flex items-center justify-center gap-1.5"
             >
-              <span>Sign Up with Email</span>
+              <span>Create Free Account</span>
               <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              to="/login"
+              className="w-full sm:w-auto px-6 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-xs transition flex items-center justify-center"
+            >
+              <span>Sign In</span>
             </Link>
           </div>
 

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import GoogleLoginButton from '../components/common/GoogleLoginButton';
 import { Clock, Lock, Mail, User, ArrowRight, AlertCircle } from 'lucide-react';
 
 export default function RegisterPage() {
@@ -38,7 +37,7 @@ export default function RegisterPage() {
       await register(name, email, password);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed. Try again.');
+      setError(err.response?.data?.message || err.message || 'Registration failed. Try again.');
     } finally {
       setLoading(false);
     }
@@ -57,10 +56,10 @@ export default function RegisterPage() {
             </span>
           </Link>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-4">
-            Create your personal account
+            Create your account
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Keep track of food, medicine &amp; personal household items
+            Track groceries, medicines &amp; everyday household items
           </p>
         </div>
 
@@ -71,22 +70,6 @@ export default function RegisterPage() {
               <span>{error}</span>
             </div>
           )}
-
-          {/* Quick Sign up with Google */}
-          <div className="mb-5">
-            <GoogleLoginButton label="Sign up with Google" />
-          </div>
-
-          <div className="relative my-5">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200 dark:border-slate-700" />
-            </div>
-            <div className="relative flex justify-center text-xs">
-              <span className="px-3 bg-white dark:bg-slate-800 text-slate-400 font-medium">
-                or sign up with email
-              </span>
-            </div>
-          </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -132,7 +115,7 @@ export default function RegisterPage() {
                 <input
                   type="password"
                   required
-                  placeholder="Minimum 6 characters"
+                  placeholder="At least 6 characters"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
@@ -149,7 +132,7 @@ export default function RegisterPage() {
                 <input
                   type="password"
                   required
-                  placeholder="Repeat your password"
+                  placeholder="Re-enter your password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
@@ -161,20 +144,26 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-200 dark:shadow-none transition flex items-center justify-center gap-2 mt-4"
+              className="w-full mt-2 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-200 dark:shadow-none transition flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <span>{loading ? 'Creating Account...' : 'Create Account'}</span>
-              <ArrowRight className="w-4 h-4" />
+              {loading ? (
+                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <>
+                  <span>Create Account</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </form>
-        </div>
 
-        <p className="text-center text-xs text-slate-500 dark:text-slate-400 mt-6">
-          Already have an account?{' '}
-          <Link to="/login" className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
-            Log in here
-          </Link>
-        </p>
+          <div className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
+            Already have an account?{' '}
+            <Link to="/login" className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+              Sign in
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   );
