@@ -11,7 +11,6 @@ import {
   Upload,
   Calendar,
   Tag,
-  MapPin,
   Save,
   Trash2,
   Heart,
@@ -20,15 +19,19 @@ import {
   AlertCircle
 } from 'lucide-react';
 
-const COMMON_LOCATIONS = [
-  'Kitchen',
-  'Refrigerator',
-  'Freezer',
-  'Bathroom',
-  'Bedroom',
-  'Medicine Cabinet',
-  'Storage Room',
-  'Pantry'
+const DEFAULT_CATEGORIES = [
+  { id: 1, name: 'Food' },
+  { id: 2, name: 'Dairy Products' },
+  { id: 3, name: 'Fruits and Vegetables' },
+  { id: 4, name: 'Beverages' },
+  { id: 5, name: 'Medicines' },
+  { id: 6, name: 'Cosmetics' },
+  { id: 7, name: 'Skincare' },
+  { id: 8, name: 'Personal Care' },
+  { id: 9, name: 'Household Products' },
+  { id: 10, name: 'Cleaning Products' },
+  { id: 11, name: 'Baby Products' },
+  { id: 12, name: 'Other' }
 ];
 
 const COMMON_UNITS = [
@@ -50,7 +53,7 @@ export default function AddEditItemPage() {
   const isEditing = Boolean(id);
   const navigate = useNavigate();
 
-  const [categories, setCategories] = useState([]);
+  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -58,13 +61,12 @@ export default function AddEditItemPage() {
   // Form State
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryId, setCategoryId] = useState(isEditing ? '' : String(DEFAULT_CATEGORIES[0].id));
   const [quantity, setQuantity] = useState(1);
   const [unit, setUnit] = useState('pcs');
   const [purchaseDate, setPurchaseDate] = useState('');
   const [manufacturingDate, setManufacturingDate] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
-  const [storageLocation, setStorageLocation] = useState('Kitchen');
   const [notes, setNotes] = useState('');
   const [isFavorite, setIsFavorite] = useState(false);
 
@@ -87,14 +89,18 @@ export default function AddEditItemPage() {
   const loadCategories = async () => {
     try {
       const res = await categoryService.getCategories();
-      if (res.success && res.categories.length > 0) {
+      if (res.success && res.categories?.length > 0) {
         setCategories(res.categories);
         if (!isEditing) {
-          setCategoryId(String(res.categories[0].id));
+          setCategoryId((prev) =>
+            prev && res.categories.some((c) => String(c.id) === prev)
+              ? prev
+              : String(res.categories[0].id)
+          );
         }
       }
     } catch (err) {
-      console.error(err);
+      console.error('Failed to load categories, using defaults:', err);
     }
   };
 
@@ -109,7 +115,6 @@ export default function AddEditItemPage() {
         setCategoryId(String(item.categoryId));
         setQuantity(item.quantity || 1);
         setUnit(item.unit || 'pcs');
-        setStorageLocation(item.storageLocation || 'Kitchen');
         setNotes(item.notes || '');
         setIsFavorite(Boolean(item.isFavorite));
 
@@ -157,7 +162,6 @@ export default function AddEditItemPage() {
       formData.append('name', name.trim());
       formData.append('categoryId', categoryId);
       formData.append('expiryDate', expiryDate);
-      formData.append('storageLocation', storageLocation);
       formData.append('quantity', quantity);
       formData.append('unit', unit);
       if (brand) formData.append('brand', brand.trim());
@@ -215,7 +219,7 @@ export default function AddEditItemPage() {
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {isEditing
-                ? 'Update expiry date, location, or notes'
+                ? 'Update expiry date, category, or notes'
                 : 'Track food, medicines, or personal care products'}
             </p>
           </div>
@@ -303,12 +307,16 @@ export default function AddEditItemPage() {
                   Category *
                 </label>
                 <select
+                  required
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm cursor-pointer"
                 >
+                  <option value="" disabled>
+                    Select a category
+                  </option>
                   {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
+                    <option key={c.id} value={String(c.id)}>
                       {c.name}
                     </option>
                   ))}
@@ -362,25 +370,8 @@ export default function AddEditItemPage() {
           </div>
         </div>
 
-        {/* Section 3: Quantity, Unit, Storage Location */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-              Storage Location
-            </label>
-            <select
-              value={storageLocation}
-              onChange={(e) => setStorageLocation(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-            >
-              {COMMON_LOCATIONS.map((loc) => (
-                <option key={loc} value={loc}>
-                  {loc}
-                </option>
-              ))}
-            </select>
-          </div>
-
+        {/* Section 3: Quantity & Unit */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
               Quantity

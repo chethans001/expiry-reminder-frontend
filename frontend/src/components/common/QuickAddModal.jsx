@@ -2,30 +2,33 @@ import React, { useState, useEffect } from 'react';
 import Modal from './Modal';
 import { categoryService } from '../../services/categoryService';
 import { productService } from '../../services/productService';
-import { Plus, Calendar, Tag, MapPin, Sparkles } from 'lucide-react';
+import { Plus, Calendar, Tag, Sparkles } from 'lucide-react';
 
-const COMMON_LOCATIONS = [
-  'Kitchen',
-  'Refrigerator',
-  'Freezer',
-  'Bathroom',
-  'Bedroom',
-  'Medicine Cabinet',
-  'Storage Room',
-  'Pantry'
+const DEFAULT_CATEGORIES = [
+  { id: 1, name: 'Food' },
+  { id: 2, name: 'Dairy Products' },
+  { id: 3, name: 'Fruits and Vegetables' },
+  { id: 4, name: 'Beverages' },
+  { id: 5, name: 'Medicines' },
+  { id: 6, name: 'Cosmetics' },
+  { id: 7, name: 'Skincare' },
+  { id: 8, name: 'Personal Care' },
+  { id: 9, name: 'Household Products' },
+  { id: 10, name: 'Cleaning Products' },
+  { id: 11, name: 'Baby Products' },
+  { id: 12, name: 'Other' }
 ];
 
 export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
-  const [categories, setCategories] = useState([]);
+  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const [formData, setFormData] = useState({
     name: '',
-    categoryId: '',
+    categoryId: String(DEFAULT_CATEGORIES[0].id),
     expiryDate: '',
-    storageLocation: 'Kitchen',
     quantity: 1,
     unit: 'pcs',
     brand: '',
@@ -45,9 +48,8 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
 
       setFormData({
         name: '',
-        categoryId: '',
+        categoryId: String(DEFAULT_CATEGORIES[0].id),
         expiryDate: `${yyyy}-${mm}-${dd}`,
-        storageLocation: 'Kitchen',
         quantity: 1,
         unit: 'pcs',
         brand: '',
@@ -62,15 +64,18 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
     try {
       setLoading(true);
       const res = await categoryService.getCategories();
-      if (res.success && res.categories.length > 0) {
+      if (res.success && res.categories?.length > 0) {
         setCategories(res.categories);
         setFormData((prev) => ({
           ...prev,
-          categoryId: prev.categoryId || String(res.categories[0].id)
+          categoryId:
+            prev.categoryId && res.categories.some((c) => String(c.id) === prev.categoryId)
+              ? prev.categoryId
+              : String(res.categories[0].id)
         }));
       }
     } catch (err) {
-      console.error(err);
+      console.error('Failed to load categories, using defaults:', err);
     } finally {
       setLoading(false);
     }
@@ -91,7 +96,6 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
       data.append('name', formData.name.trim());
       data.append('categoryId', formData.categoryId);
       data.append('expiryDate', formData.expiryDate);
-      data.append('storageLocation', formData.storageLocation);
       data.append('quantity', formData.quantity);
       data.append('unit', formData.unit);
       if (formData.brand) data.append('brand', formData.brand);
@@ -144,12 +148,16 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
             </label>
             <div className="relative">
               <select
+                required
                 value={formData.categoryId}
                 onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm cursor-pointer"
               >
+                <option value="" disabled>
+                  Select a category
+                </option>
                 {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
+                  <option key={c.id} value={String(c.id)}>
                     {c.name}
                   </option>
                 ))}
@@ -171,51 +179,32 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
           </div>
         </div>
 
-        {/* Storage Location & Quantity */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Quantity & Unit */}
+        <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-              Storage Location
+              Qty
             </label>
-            <select
-              value={formData.storageLocation}
-              onChange={(e) => setFormData({ ...formData, storageLocation: e.target.value })}
+            <input
+              type="number"
+              min="0.1"
+              step="any"
+              value={formData.quantity}
+              onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-            >
-              {COMMON_LOCATIONS.map((loc) => (
-                <option key={loc} value={loc}>
-                  {loc}
-                </option>
-              ))}
-            </select>
+            />
           </div>
-
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Qty
-              </label>
-              <input
-                type="number"
-                min="0.1"
-                step="any"
-                value={formData.quantity}
-                onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-              />
-            </div>
-            <div className="w-24">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Unit
-              </label>
-              <input
-                type="text"
-                placeholder="pcs"
-                value={formData.unit}
-                onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+              Unit
+            </label>
+            <input
+              type="text"
+              placeholder="pcs"
+              value={formData.unit}
+              onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            />
           </div>
         </div>
 
