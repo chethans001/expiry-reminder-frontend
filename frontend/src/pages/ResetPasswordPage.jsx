@@ -69,7 +69,26 @@ export default function ResetPasswordPage() {
         </div>
 
         <div className="glass-card p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-xl">
-          {success ? (
+          {!token || !email ? (
+            <div className="text-center py-4 space-y-3">
+              <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 mx-auto flex items-center justify-center">
+                <AlertCircle className="w-6 h-6" />
+              </div>
+              <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                Invalid or Incomplete Reset Link
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                This password reset link is missing required verification details. Please request a new reset link.
+              </p>
+              <Link
+                to="/forgot-password"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition"
+              >
+                <span>Request New Reset Link</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          ) : success ? (
             <div className="text-center py-4">
               <div className="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 mx-auto flex items-center justify-center mb-3">
                 <CheckCircle className="w-6 h-6" />

@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import Modal from './Modal';
 import { categoryService } from '../../services/categoryService';
 import { productService } from '../../services/productService';
-import { Plus, Calendar, Tag, Sparkles } from 'lucide-react';
+import { Plus, Calendar, Tag, Sparkles, Upload, X } from 'lucide-react';
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
 const DEFAULT_CATEGORIES = [
   { id: 1, name: 'Food' },
@@ -34,13 +36,15 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
+
   const [formData, setFormData] = useState({
     name: '',
     categoryId: String(DEFAULT_CATEGORIES[0].id),
     expiryDate: '',
     storageLocation: 'Refrigerator',
     quantity: 1,
-    unit: 'pcs',
     brand: '',
     isFavorite: false
   });
@@ -61,10 +65,11 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
         expiryDate: `${yyyy}-${mm}-${dd}`,
         storageLocation: 'Refrigerator',
         quantity: 1,
-        unit: 'pcs',
         brand: '',
         isFavorite: false
       });
+      setImageFile(null);
+      setImagePreview('');
       setError('');
     }
   }, [isOpen]);
@@ -90,6 +95,27 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
     }
   };
 
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    const validExts = ['jpg', 'jpeg', 'png', 'webp'];
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type) && !validExts.includes(ext)) {
+      setError('Please select a valid image file (JPG, JPEG, PNG, or WEBP).');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image file size must be under 5 MB.');
+      return;
+    }
+
+    setError('');
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.categoryId || !formData.expiryDate) {
@@ -107,9 +133,11 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
       data.append('expiryDate', formData.expiryDate);
       data.append('storageLocation', formData.storageLocation);
       data.append('quantity', formData.quantity);
-      data.append('unit', formData.unit);
       if (formData.brand) data.append('brand', formData.brand);
       data.append('isFavorite', formData.isFavorite);
+      if (imageFile) {
+        data.append('image', imageFile);
+      }
 
       await productService.createItem(data);
       if (onItemAdded) onItemAdded();
@@ -207,32 +235,52 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
             </select>
           </div>
 
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Qty
-              </label>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+              Quantity
+            </label>
+            <input
+              type="number"
+              min="0.1"
+              step="any"
+              value={formData.quantity}
+              onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            />
+          </div>
+        </div>
+
+        {/* Product Image (Optional) */}
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+            Product Image (Optional)
+          </label>
+          <div className="flex items-center gap-3">
+            <label className="flex-1 cursor-pointer px-3.5 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-400 bg-slate-50/70 dark:bg-slate-900/50 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2 transition">
+              <Upload className="w-4 h-4 text-slate-400 shrink-0" />
+              <span className="truncate">{imageFile ? imageFile.name : 'Upload JPG, PNG, WEBP'}</span>
               <input
-                type="number"
-                min="0.1"
-                step="any"
-                value={formData.quantity}
-                onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={handleImageChange}
+                className="hidden"
               />
-            </div>
-            <div className="w-24">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Unit
-              </label>
-              <input
-                type="text"
-                placeholder="pcs"
-                value={formData.unit}
-                onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-              />
-            </div>
+            </label>
+            {imagePreview && (
+              <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">
+                <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageFile(null);
+                    setImagePreview('');
+                  }}
+                  className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/60 text-white hover:bg-black/80"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

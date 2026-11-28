@@ -25,7 +25,6 @@ import ExpiredItemsPage from './pages/ExpiredItemsPage';
 import CalendarPage from './pages/CalendarPage';
 import NotificationsPage from './pages/NotificationsPage';
 import FavoritesPage from './pages/FavoritesPage';
-import ReportsPage from './pages/ReportsPage';
 import TrashPage from './pages/TrashPage';
 import ProfilePage from './pages/ProfilePage';
 import SettingsPage from './pages/SettingsPage';
@@ -102,7 +101,6 @@ export default function App() {
                 <Route path="/calendar" element={<CalendarPage />} />
                 <Route path="/notifications" element={<NotificationsPage />} />
                 <Route path="/favorites" element={<FavoritesPage />} />
-                <Route path="/reports" element={<ReportsPage />} />
                 <Route path="/trash" element={<TrashPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/settings" element={<SettingsPage />} />

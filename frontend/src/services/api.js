@@ -147,10 +147,7 @@ api.interceptors.response.use(
         path.includes('/forgot-password') ||
         path === '/';
 
-      const currentToken = typeof window !== 'undefined' ? localStorage.getItem('expiry_token') : '';
-      const isLocalToken = Boolean(currentToken && currentToken.startsWith('local_token_'));
-
-      if (!isAuthRequest && !isAuthPage && !isLocalToken) {
+      if (!isAuthRequest && !isAuthPage) {
         localStorage.removeItem('expiry_token');
         localStorage.removeItem('expiry_user');
         window.location.href = '/login?expired=true';

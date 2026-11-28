@@ -3,25 +3,19 @@ import { authService } from '../services/authService';
 
 const AuthContext = createContext();
 
-function getLocalUsers() {
-  try {
-    return JSON.parse(localStorage.getItem('local_registered_users') || '[]');
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalUsers(users) {
-  try {
-    localStorage.setItem('local_registered_users', JSON.stringify(users));
-  } catch (err) {
-    console.error('Failed to save to localStorage:', err);
-  }
+function isValidJwtFormat(token) {
+  return typeof token === 'string' && token.split('.').length === 3 && !token.startsWith('local_token_');
 }
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
+      const savedToken = localStorage.getItem('expiry_token');
+      if (!isValidJwtFormat(savedToken)) {
+        localStorage.removeItem('expiry_token');
+        localStorage.removeItem('expiry_user');
+        return null;
+      }
       const saved = localStorage.getItem('expiry_user');
       return saved ? JSON.parse(saved) : null;
     } catch {
@@ -31,7 +25,8 @@ export function AuthProvider({ children }) {
 
   const [token, setToken] = useState(() => {
     try {
-      return localStorage.getItem('expiry_token');
+      const savedToken = localStorage.getItem('expiry_token');
+      return isValidJwtFormat(savedToken) ? savedToken : null;
     } catch {
       return null;
     }
@@ -45,16 +40,29 @@ export function AuthProvider({ children }) {
 
     async function loadUser() {
       if (token) {
-        // If connected to a backend server and not using a local-only token, refresh profile
-        if (!token.startsWith('local_token_')) {
-          try {
-            const res = await authService.getProfile();
-            if (isMounted && res?.success && res?.user) {
-              setUser(res.user);
-              localStorage.setItem('expiry_user', JSON.stringify(res.user));
-            }
-          } catch (err) {
-            console.warn('Backend profile refresh skipped, using saved local user session.');
+        if (!isValidJwtFormat(token)) {
+          localStorage.removeItem('expiry_token');
+          localStorage.removeItem('expiry_user');
+          if (isMounted) {
+            setToken(null);
+            setUser(null);
+            setLoading(false);
+          }
+          return;
+        }
+
+        try {
+          const res = await authService.getProfile();
+          if (isMounted && res?.success && res?.user) {
+            setUser(res.user);
+            localStorage.setItem('expiry_user', JSON.stringify(res.user));
+          }
+        } catch (err) {
+          if (err.response?.status === 401 && isMounted) {
+            localStorage.removeItem('expiry_token');
+            localStorage.removeItem('expiry_user');
+            setToken(null);
+            setUser(null);
           }
         }
       }
@@ -70,7 +78,7 @@ export function AuthProvider({ children }) {
     };
   }, [token]);
 
-  // Register with Name, Email, and Password (Saved in localStorage & synced with DB if connected)
+  // Register with Name, Email, and Password via backend API (receives signed JWT)
   const register = async (name, email, password) => {
     const cleanName = (name || '').trim();
     const cleanEmail = (email || '').toLowerCase().trim();
@@ -79,64 +87,25 @@ export function AuthProvider({ children }) {
       throw new Error('Name, email, and password are required.');
     }
 
-    // 1. Check local users
-    const localUsers = getLocalUsers();
-    if (localUsers.some(u => u.email === cleanEmail)) {
-      throw new Error('An account with this email already exists.');
-    }
-
-    // 2. Prepare local user entry
-    const newLocalUser = {
-      id: Date.now(),
+    const res = await authService.register({
       name: cleanName,
       email: cleanEmail,
-      password: password,
-      createdAt: new Date().toISOString()
-    };
+      password
+    });
 
-    localUsers.push(newLocalUser);
-    saveLocalUsers(localUsers);
-
-    let sessionToken = `local_token_${newLocalUser.id}_${Date.now()}`;
-    let sessionUser = {
-      id: newLocalUser.id,
-      name: newLocalUser.name,
-      email: newLocalUser.email,
-      createdAt: newLocalUser.createdAt
-    };
-
-    // 3. Try registering with backend database API if available
-    try {
-      const res = await authService.register({
-        name: cleanName,
-        email: cleanEmail,
-        password
-      });
-
-      if (res?.success && res?.token) {
-        sessionToken = res.token;
-        if (res.user) {
-          sessionUser = res.user;
-        }
-      }
-    } catch (apiErr) {
-      console.warn('Backend API unavailable or slow, saved session locally:', apiErr.message);
-      if (apiErr.response?.data?.message?.toLowerCase().includes('already exists')) {
-        saveLocalUsers(localUsers.filter(u => u.email !== cleanEmail));
-        throw new Error('An account with this email already exists.');
-      }
+    if (!res?.success || !res?.token || !res?.user) {
+      throw new Error(res?.message || 'Registration failed. Please try again.');
     }
 
-    // 4. Save session to localStorage
-    setToken(sessionToken);
-    setUser(sessionUser);
-    localStorage.setItem('expiry_token', sessionToken);
-    localStorage.setItem('expiry_user', JSON.stringify(sessionUser));
+    setToken(res.token);
+    setUser(res.user);
+    localStorage.setItem('expiry_token', res.token);
+    localStorage.setItem('expiry_user', JSON.stringify(res.user));
 
-    return { success: true, user: sessionUser, token: sessionToken };
+    return { success: true, user: res.user, token: res.token };
   };
 
-  // Login with Email and Password (Checks backend DB or local storage)
+  // Login with Email and Password via backend API (receives signed JWT)
   const login = async (email, password) => {
     const cleanEmail = (email || '').toLowerCase().trim();
 
@@ -144,47 +113,18 @@ export function AuthProvider({ children }) {
       throw new Error('Please enter both email and password.');
     }
 
-    let sessionToken = null;
-    let sessionUser = null;
+    const res = await authService.login({ email: cleanEmail, password });
 
-    // 1. Try backend API login
-    try {
-      const res = await authService.login({ email: cleanEmail, password });
-      if (res?.success && res?.token) {
-        sessionToken = res.token;
-        sessionUser = res.user;
-      }
-    } catch (apiErr) {
-      console.warn('Backend API login skipped/failed, verifying locally:', apiErr.message);
+    if (!res?.success || !res?.token || !res?.user) {
+      throw new Error(res?.message || 'Invalid email or password.');
     }
 
-    // 2. Fall back to local registered users if backend is asleep or offline
-    if (!sessionToken || !sessionUser) {
-      const localUsers = getLocalUsers();
-      const localMatch = localUsers.find(
-        u => u.email === cleanEmail && u.password === password
-      );
+    setToken(res.token);
+    setUser(res.user);
+    localStorage.setItem('expiry_token', res.token);
+    localStorage.setItem('expiry_user', JSON.stringify(res.user));
 
-      if (!localMatch) {
-        throw new Error('Invalid email or password.');
-      }
-
-      sessionToken = `local_token_${localMatch.id}`;
-      sessionUser = {
-        id: localMatch.id,
-        name: localMatch.name,
-        email: localMatch.email,
-        createdAt: localMatch.createdAt
-      };
-    }
-
-    // 3. Save active session to localStorage
-    setToken(sessionToken);
-    setUser(sessionUser);
-    localStorage.setItem('expiry_token', sessionToken);
-    localStorage.setItem('expiry_user', JSON.stringify(sessionUser));
-
-    return { success: true, user: sessionUser, token: sessionToken };
+    return { success: true, user: res.user, token: res.token };
   };
 
   const logout = () => {
@@ -198,13 +138,6 @@ export function AuthProvider({ children }) {
     const updated = { ...user, ...updatedData };
     setUser(updated);
     localStorage.setItem('expiry_user', JSON.stringify(updated));
-
-    // Update in local registered users array as well
-    const localUsers = getLocalUsers();
-    const updatedUsers = localUsers.map(u =>
-      u.email === user?.email ? { ...u, ...updatedData } : u
-    );
-    saveLocalUsers(updatedUsers);
   };
 
   return (

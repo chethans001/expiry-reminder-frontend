@@ -4,9 +4,12 @@ import { productService } from '../services/productService';
 import { categoryService } from '../services/categoryService';
 import { calculateExpiry } from '../utils/dateUtils';
 import ExpiryBadge from '../components/common/ExpiryBadge';
+import { getAssetUrl } from '../services/api';
 import confetti from 'canvas-confetti';
 import {
   ArrowLeft,
+  Upload,
+  X,
   Calendar,
   Tag,
   Save,
@@ -41,19 +44,7 @@ const DEFAULT_CATEGORIES = [
   { id: 12, name: 'Other' }
 ];
 
-const COMMON_UNITS = [
-  'pcs',
-  'bottles',
-  'packs',
-  'grams',
-  'kg',
-  'ml',
-  'liters',
-  'boxes',
-  'cans',
-  'tablets',
-  'tubes'
-];
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
 export default function AddEditItemPage() {
   const { id } = useParams();
@@ -71,11 +62,15 @@ export default function AddEditItemPage() {
   const [categoryId, setCategoryId] = useState(isEditing ? '' : String(DEFAULT_CATEGORIES[0].id));
   const [storageLocation, setStorageLocation] = useState('Refrigerator');
   const [quantity, setQuantity] = useState(1);
-  const [unit, setUnit] = useState('pcs');
   const [purchaseDate, setPurchaseDate] = useState('');
   const [manufacturingDate, setManufacturingDate] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
   const [isFavorite, setIsFavorite] = useState(false);
+
+  // Image Upload State
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const [removeImage, setRemoveImage] = useState(false);
 
   useEffect(() => {
     loadCategories();
@@ -118,7 +113,6 @@ export default function AddEditItemPage() {
         setCategoryId(String(item.categoryId));
         setStorageLocation(item.storageLocation || 'Refrigerator');
         setQuantity(item.quantity || 1);
-        setUnit(item.unit || 'pcs');
         setIsFavorite(Boolean(item.isFavorite));
 
         if (item.expiryDate) {
@@ -130,6 +124,10 @@ export default function AddEditItemPage() {
         if (item.manufacturingDate) {
           setManufacturingDate(new Date(item.manufacturingDate).toISOString().split('T')[0]);
         }
+        if (item.imageUrl) {
+          setImagePreview(getAssetUrl(item.imageUrl));
+          setRemoveImage(false);
+        }
       }
     } catch (err) {
       console.error(err);
@@ -137,6 +135,34 @@ export default function AddEditItemPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    const validExts = ['jpg', 'jpeg', 'png', 'webp'];
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type) && !validExts.includes(ext)) {
+      setError('Please select a valid image file (JPG, JPEG, PNG, or WEBP).');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image file size must be under 5 MB.');
+      return;
+    }
+
+    setError('');
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setRemoveImage(false);
+  };
+
+  const handleRemoveImage = () => {
+    setImageFile(null);
+    setImagePreview('');
+    setRemoveImage(true);
   };
 
   const handleSubmit = async (e) => {
@@ -156,11 +182,16 @@ export default function AddEditItemPage() {
       formData.append('expiryDate', expiryDate);
       formData.append('storageLocation', storageLocation);
       formData.append('quantity', quantity);
-      formData.append('unit', unit);
       if (brand) formData.append('brand', brand.trim());
       if (purchaseDate) formData.append('purchaseDate', purchaseDate);
       if (manufacturingDate) formData.append('manufacturingDate', manufacturingDate);
       formData.append('isFavorite', isFavorite);
+
+      if (imageFile) {
+        formData.append('image', imageFile);
+      } else if (isEditing && removeImage) {
+        formData.append('removeImage', 'true');
+      }
 
       if (isEditing) {
         await productService.updateItem(id, formData);
@@ -236,55 +267,103 @@ export default function AddEditItemPage() {
 
       {/* Main Form Card */}
       <form onSubmit={handleSubmit} className="glass-card p-6 sm:p-8 space-y-6">
-        {/* Section 1: Item Basic Details */}
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-              Item Name *
+        {/* Section 1: Item Basic Details & Product Image */}
+        <div className="flex flex-col sm:flex-row gap-6 items-start">
+          {/* Product Image Picker */}
+          <div className="w-full sm:w-44 shrink-0">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-2">
+              Product Image
             </label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. Whole Milk, Paracetamol, Face Wash, Greek Yogurt..."
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
-            />
+            <div className="relative group cursor-pointer w-full h-40 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 overflow-hidden flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900/40 transition">
+              {imagePreview ? (
+                <>
+                  <img
+                    src={imagePreview}
+                    alt="Item Preview"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-medium pointer-events-none">
+                    Change Image
+                  </div>
+                </>
+              ) : (
+                <div className="text-center p-3">
+                  <Upload className="w-7 h-7 text-slate-400 mx-auto mb-1 group-hover:text-indigo-500 transition" />
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Upload photo
+                  </span>
+                  <span className="text-[9px] text-slate-400 block mt-0.5">JPG, JPEG, PNG, WEBP</span>
+                </div>
+              )}
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={handleImageChange}
+                className="absolute inset-0 opacity-0 cursor-pointer"
+              />
+            </div>
+            {imagePreview && (
+              <button
+                type="button"
+                onClick={handleRemoveImage}
+                className="mt-2 w-full py-1.5 px-2.5 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[11px] font-semibold transition flex items-center justify-center gap-1"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Remove Image</span>
+              </button>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Name, Category & Brand */}
+          <div className="flex-1 w-full space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Category *
-              </label>
-              <select
-                required
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm cursor-pointer"
-              >
-                <option value="" disabled>
-                  Select a category
-                </option>
-                {categories.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Brand / Manufacturer
+                Item Name *
               </label>
               <input
                 type="text"
-                placeholder="e.g. Nestlé, Pfizer, Dettol, Horizon..."
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                required
+                placeholder="e.g. Whole Milk, Paracetamol, Face Wash, Greek Yogurt..."
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
               />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                  Category *
+                </label>
+                <select
+                  required
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm cursor-pointer"
+                >
+                  <option value="" disabled>
+                    Select a category
+                  </option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                  Brand / Manufacturer
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Nestlé, Pfizer, Dettol, Horizon..."
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -320,8 +399,8 @@ export default function AddEditItemPage() {
           </div>
         </div>
 
-        {/* Section 3: Where to Store, Quantity & Unit */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Section 3: Where to Store & Quantity */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
               Where to Store
@@ -354,25 +433,6 @@ export default function AddEditItemPage() {
               onChange={(e) => setQuantity(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
             />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-              Unit
-            </label>
-            <input
-              type="text"
-              list="units-list"
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-              placeholder="pcs, bottles..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-            />
-            <datalist id="units-list">
-              {COMMON_UNITS.map((u) => (
-                <option key={u} value={u} />
-              ))}
-            </datalist>
           </div>
         </div>
 

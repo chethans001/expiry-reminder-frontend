@@ -20,7 +20,7 @@ export default function LoginPage() {
     }
     const params = new URLSearchParams(location.search);
     if (params.get('expired')) {
-      setInfoMessage('Your session expired. Please log in again.');
+      setInfoMessage('Your session has expired or is invalid. Please log in again.');
     }
   }, [isAuthenticated, navigate, location]);
 

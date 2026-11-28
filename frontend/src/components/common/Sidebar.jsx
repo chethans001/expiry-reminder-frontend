@@ -10,7 +10,6 @@ import {
   CalendarDays,
   Heart,
   FolderTree,
-  BarChart3,
   Bell,
   Trash2,
   Settings,
@@ -30,7 +29,6 @@ export default function Sidebar({ isOpen, onClose }) {
     { label: 'Expiry Calendar', path: '/calendar', icon: CalendarDays },
     { label: 'Favorites', path: '/favorites', icon: Heart },
     { label: 'My Categories', path: '/categories', icon: FolderTree },
-    { label: 'Personal Reports', path: '/reports', icon: BarChart3 },
     {
       label: 'Notifications',
       path: '/notifications',

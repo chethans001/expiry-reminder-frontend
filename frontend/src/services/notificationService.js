@@ -39,10 +39,5 @@ export const notificationService = {
   async triggerCheck() {
     const res = await api.post('/notifications/trigger-check');
     return res.data;
-  },
-
-  async sendTestEmail(email) {
-    const res = await api.post('/notifications/test-email', { email });
-    return res.data;
   }
 };

@@ -14,7 +14,6 @@ import {
   Shield,
   Clock,
   RefreshCw,
-  Send,
   AlertCircle
 } from 'lucide-react';
 
@@ -25,7 +24,6 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [updatingEmail, setUpdatingEmail] = useState(false);
-  const [sendingTest, setSendingTest] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [email, setEmail] = useState(user?.email || '');
@@ -100,26 +98,6 @@ export default function SettingsPage() {
       setError(err.message || 'Failed to update email address.');
     } finally {
       setUpdatingEmail(false);
-    }
-  };
-
-  const handleSendTestEmail = async () => {
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError('Please enter a valid email address before sending a test email.');
-      return;
-    }
-
-    try {
-      setSendingTest(true);
-      setError('');
-      setMessage('');
-      const res = await notificationService.sendTestEmail(cleanEmail);
-      setMessage(res.message || `Test email sent to ${cleanEmail}!`);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to send test email. Make sure the backend server is running.');
-    } finally {
-      setSendingTest(false);
     }
   };
 
@@ -215,15 +193,6 @@ export default function SettingsPage() {
             >
               <Save className="w-3.5 h-3.5" />
               <span>{updatingEmail ? 'Updating...' : 'Update Email'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSendTestEmail}
-              disabled={sendingTest}
-              className="px-4 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>{sendingTest ? 'Sending...' : 'Send Test Email'}</span>
             </button>
           </div>
         </form>
