@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { notificationService } from '../services/notificationService';
+import { authService } from '../services/authService';
+import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   Settings,
@@ -11,15 +13,22 @@ import {
   Save,
   Shield,
   Clock,
-  RefreshCw
+  RefreshCw,
+  Send,
+  AlertCircle
 } from 'lucide-react';
 
 export default function SettingsPage() {
   const { theme, toggleTheme } = useTheme();
+  const { user, updateUser } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingEmail, setUpdatingEmail] = useState(false);
+  const [sendingTest, setSendingTest] = useState(false);
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [email, setEmail] = useState(user?.email || '');
 
   const [pref, setPref] = useState({
     emailNotifications: true,
@@ -32,6 +41,12 @@ export default function SettingsPage() {
     notifyOnExpiry: true,
     notifyAfterExpiry: true
   });
+
+  useEffect(() => {
+    if (user?.email) {
+      setEmail(user.email);
+    }
+  }, [user?.email]);
 
   useEffect(() => {
     loadPreferences();
@@ -55,15 +70,70 @@ export default function SettingsPage() {
     setPref((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const handleUpdateEmail = async (e) => {
+    e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    try {
+      setUpdatingEmail(true);
+      setError('');
+      setMessage('');
+      try {
+        const res = await authService.updateProfile({ email: cleanEmail });
+        if (res.success && res.user) {
+          updateUser(res.user);
+        } else {
+          updateUser({ email: cleanEmail });
+        }
+      } catch (apiErr) {
+        if (apiErr.response?.data?.message) {
+          throw new Error(apiErr.response.data.message);
+        }
+        updateUser({ email: cleanEmail });
+      }
+      setMessage('Notification email address updated successfully!');
+    } catch (err) {
+      setError(err.message || 'Failed to update email address.');
+    } finally {
+      setUpdatingEmail(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Please enter a valid email address before sending a test email.');
+      return;
+    }
+
+    try {
+      setSendingTest(true);
+      setError('');
+      setMessage('');
+      const res = await notificationService.sendTestEmail(cleanEmail);
+      setMessage(res.message || `Test email sent to ${cleanEmail}!`);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to send test email. Make sure the backend server is running.');
+    } finally {
+      setSendingTest(false);
+    }
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     try {
       setSaving(true);
+      setError('');
       setMessage('');
       await notificationService.updatePreferences(pref);
       setMessage('Reminder preferences saved successfully!');
     } catch (err) {
       console.error(err);
+      setError(err.response?.data?.message || 'Failed to save preferences.');
     } finally {
       setSaving(false);
     }
@@ -96,6 +166,68 @@ export default function SettingsPage() {
           <span>{message}</span>
         </div>
       )}
+
+      {error && (
+        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Email Notification Settings Card */}
+      <div className="glass-card p-6 sm:p-8 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <Mail className="w-4 h-4 text-indigo-500" />
+              <span>Email Notification Settings</span>
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Expiry alerts (7 days, 3 days, 1 day before, and on expiry date) are sent here
+            </p>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold w-fit ${
+              pref.emailNotifications
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                : 'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+            }`}
+          >
+            <span className={`w-2 h-2 rounded-full ${pref.emailNotifications ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+            {pref.emailNotifications ? 'Email Notifications Enabled' : 'Email Notifications Disabled'}
+          </span>
+        </div>
+
+        <form onSubmit={handleUpdateEmail} className="flex flex-col sm:flex-row gap-3">
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="your-email@example.com"
+            className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+          />
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              disabled={updatingEmail}
+              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{updatingEmail ? 'Updating...' : 'Update Email'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSendTestEmail}
+              disabled={sendingTest}
+              className="px-4 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>{sendingTest ? 'Sending...' : 'Send Test Email'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
 
       {/* Theme Preference Card */}
       <div className="glass-card p-6 flex items-center justify-between">

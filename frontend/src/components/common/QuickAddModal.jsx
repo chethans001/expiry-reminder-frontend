@@ -19,6 +19,15 @@ const DEFAULT_CATEGORIES = [
   { id: 12, name: 'Other' }
 ];
 
+const WHERE_TO_STORE_OPTIONS = [
+  'Refrigerator',
+  'Freezer',
+  'Kitchen Cabinet',
+  'Bathroom',
+  'Medicine Cabinet',
+  'Other'
+];
+
 export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [loading, setLoading] = useState(false);
@@ -29,10 +38,10 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
     name: '',
     categoryId: String(DEFAULT_CATEGORIES[0].id),
     expiryDate: '',
+    storageLocation: 'Refrigerator',
     quantity: 1,
     unit: 'pcs',
     brand: '',
-    notes: '',
     isFavorite: false
   });
 
@@ -50,10 +59,10 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
         name: '',
         categoryId: String(DEFAULT_CATEGORIES[0].id),
         expiryDate: `${yyyy}-${mm}-${dd}`,
+        storageLocation: 'Refrigerator',
         quantity: 1,
         unit: 'pcs',
         brand: '',
-        notes: '',
         isFavorite: false
       });
       setError('');
@@ -96,10 +105,10 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
       data.append('name', formData.name.trim());
       data.append('categoryId', formData.categoryId);
       data.append('expiryDate', formData.expiryDate);
+      data.append('storageLocation', formData.storageLocation);
       data.append('quantity', formData.quantity);
       data.append('unit', formData.unit);
       if (formData.brand) data.append('brand', formData.brand);
-      if (formData.notes) data.append('notes', formData.notes);
       data.append('isFavorite', formData.isFavorite);
 
       await productService.createItem(data);
@@ -179,32 +188,51 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
           </div>
         </div>
 
-        {/* Quantity & Unit */}
-        <div className="grid grid-cols-2 gap-3">
+        {/* Where to Store & Quantity */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-              Qty
+              Where to Store
             </label>
-            <input
-              type="number"
-              min="0.1"
-              step="any"
-              value={formData.quantity}
-              onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-            />
+            <select
+              value={formData.storageLocation}
+              onChange={(e) => setFormData({ ...formData, storageLocation: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm cursor-pointer"
+            >
+              {WHERE_TO_STORE_OPTIONS.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-              Unit
-            </label>
-            <input
-              type="text"
-              placeholder="pcs"
-              value={formData.unit}
-              onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-            />
+
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                Qty
+              </label>
+              <input
+                type="number"
+                min="0.1"
+                step="any"
+                value={formData.quantity}
+                onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+              />
+            </div>
+            <div className="w-24">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                Unit
+              </label>
+              <input
+                type="text"
+                placeholder="pcs"
+                value={formData.unit}
+                onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+              />
+            </div>
           </div>
         </div>
 
