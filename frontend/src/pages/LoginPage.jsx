@@ -10,19 +10,19 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
 
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
-    if (isAuthenticated) {
-      navigate('/dashboard');
+    if (!authLoading && isAuthenticated) {
+      navigate('/dashboard', { replace: true });
     }
     const params = new URLSearchParams(location.search);
     if (params.get('expired')) {
       setInfoMessage('Your session has expired or is invalid. Please log in again.');
     }
-  }, [isAuthenticated, navigate, location]);
+  }, [authLoading, isAuthenticated, navigate, location]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

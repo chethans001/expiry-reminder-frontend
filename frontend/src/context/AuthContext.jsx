@@ -88,7 +88,10 @@ export function AuthProvider({ children }) {
           const { data: { session } } = await supabase.auth.getSession();
           if (session && isMounted) {
             const existingToken = localStorage.getItem('expiry_token');
-            if (!isValidJwtFormat(existingToken)) {
+            const needsBackendSync =
+              !isValidJwtFormat(existingToken) || existingToken === session.access_token;
+
+            if (needsBackendSync) {
               await syncSessionWithBackend(session);
             } else {
               try {
@@ -103,21 +106,12 @@ export function AuthProvider({ children }) {
                 }
               }
             }
-          } else if (token) {
-            try {
-              const res = await authService.getProfile();
-              if (isMounted && res?.success && res?.user) {
-                setUser(res.user);
-                localStorage.setItem('expiry_user', JSON.stringify(res.user));
-              }
-            } catch (err) {
-              if (err.response?.status === 401 && isMounted) {
-                localStorage.removeItem('expiry_token');
-                localStorage.removeItem('expiry_user');
-                setToken(null);
-                setUser(null);
-              }
-            }
+          } else if (isMounted) {
+            // No active Supabase session -> ensure logged-out state
+            localStorage.removeItem('expiry_token');
+            localStorage.removeItem('expiry_user');
+            setToken(null);
+            setUser(null);
           }
         }
       } finally {
@@ -138,8 +132,11 @@ export function AuthProvider({ children }) {
           setUser(null);
           localStorage.removeItem('expiry_token');
           localStorage.removeItem('expiry_user');
-        } else if (event === 'TOKEN_REFRESHED' && session) {
-          await syncSessionWithBackend(session);
+        } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
+          const existingToken = localStorage.getItem('expiry_token');
+          if (!isValidJwtFormat(existingToken) || existingToken === session.access_token || event === 'TOKEN_REFRESHED') {
+            await syncSessionWithBackend(session);
+          }
         }
       });
       subscription = data?.subscription;

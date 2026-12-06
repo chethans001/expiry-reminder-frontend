@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { supabase } from './supabase';
 
 function cleanUrlVal(v) {
   if (!v || typeof v !== 'string') return '';
@@ -125,10 +126,67 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+let activeSyncPromise = null;
+
+async function tryRefreshBackendJwtFromSupabase() {
+  if (!supabase) return null;
+  if (activeSyncPromise) return activeSyncPromise;
+
+  activeSyncPromise = (async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        return { status: 'no_session' };
+      }
+
+      const sbUser = session.user;
+      const displayName =
+        sbUser?.user_metadata?.full_name ||
+        sbUser?.user_metadata?.name ||
+        sbUser?.email?.split('@')[0] ||
+        'User';
+
+      const res = await axios.post(
+        `${getBaseApiUrl()}/auth/supabase-sync`,
+        {
+          supabaseToken: session.access_token,
+          name: displayName,
+          email: sbUser?.email
+        },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.access_token}`
+          },
+          timeout: 60000
+        }
+      );
+
+      if (res.data?.success && res.data?.token) {
+        localStorage.setItem('expiry_token', res.data.token);
+        if (res.data.user) {
+          localStorage.setItem('expiry_user', JSON.stringify(res.data.user));
+        }
+        return { status: 'synced', token: res.data.token };
+      }
+      return { status: 'failed' };
+    } catch (err) {
+      if (err.response?.status === 401) {
+        return { status: 'invalid_session' };
+      }
+      return { status: 'backend_error' };
+    } finally {
+      activeSyncPromise = null;
+    }
+  })();
+
+  return activeSyncPromise;
+}
+
 // Intercept response to handle token expiration and surface actionable Vercel/Render connection errors
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     if (error.response && error.response.status === 405) {
       const msg = 'Render Backend URL is not connected. In your Vercel Project Settings, add VITE_API_URL set to your Render backend URL (e.g. https://your-backend.onrender.com) and Redeploy, or click Configure Backend.';
       error.message = msg;
@@ -138,8 +196,9 @@ api.interceptors.response.use(
     }
 
     if (error.response && error.response.status === 401) {
+      const originalRequest = error.config || {};
       const path = typeof window !== 'undefined' ? window.location.pathname : '';
-      const requestUrl = error.config?.url || '';
+      const requestUrl = originalRequest.url || '';
       const isAuthRequest = requestUrl.includes('/auth/');
       const isAuthPage =
         path.includes('/login') ||
@@ -148,6 +207,33 @@ api.interceptors.response.use(
         path === '/';
 
       if (!isAuthRequest && !isAuthPage) {
+        if (!originalRequest._retry && supabase) {
+          originalRequest._retry = true;
+          const syncOutcome = await tryRefreshBackendJwtFromSupabase();
+
+          if (syncOutcome?.status === 'synced' && syncOutcome.token) {
+            originalRequest.headers = {
+              ...originalRequest.headers,
+              Authorization: `Bearer ${syncOutcome.token}`
+            };
+            return api(originalRequest);
+          }
+
+          // Only sign out and redirect to login if Supabase itself has no session or rejected the session
+          if (syncOutcome?.status === 'no_session' || syncOutcome?.status === 'invalid_session') {
+            try {
+              await supabase.auth.signOut();
+            } catch {
+              // ignore
+            }
+            localStorage.removeItem('expiry_token');
+            localStorage.removeItem('expiry_user');
+            window.location.href = '/login?expired=true';
+          }
+
+          return Promise.reject(error);
+        }
+
         localStorage.removeItem('expiry_token');
         localStorage.removeItem('expiry_user');
         window.location.href = '/login?expired=true';
