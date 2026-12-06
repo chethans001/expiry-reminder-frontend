@@ -37,7 +37,7 @@ export default function LoginPage() {
       await login(email, password);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Login failed. Please check credentials.');
+      setError(err?.message || err?.response?.data?.message || 'Unable to sign in.');
     } finally {
       setLoading(false);
     }

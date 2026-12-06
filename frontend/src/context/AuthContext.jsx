@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
+import { supabase, getSupabaseClient } from '../services/supabase';
 
 const AuthContext = createContext();
 
@@ -34,51 +35,123 @@ export function AuthProvider({ children }) {
 
   const [loading, setLoading] = useState(true);
 
-  // Load and verify session on initial mount
+  const syncSessionWithBackend = async (session, fallbackName = '') => {
+    if (!session?.access_token || !session?.user) {
+      throw new Error('Authentication session is missing.');
+    }
+
+    const sbUser = session.user;
+    const nameFromMeta =
+      sbUser.user_metadata?.full_name ||
+      sbUser.user_metadata?.name ||
+      fallbackName ||
+      sbUser.email?.split('@')[0] ||
+      'User';
+
+    let sessionToken = session.access_token;
+    let sessionUser = {
+      id: sbUser.id,
+      name: nameFromMeta,
+      email: sbUser.email,
+      avatar: sbUser.user_metadata?.avatar_url || null,
+      createdAt: sbUser.created_at
+    };
+
+    try {
+      const syncRes = await authService.syncSupabaseUser(session.access_token, {
+        name: nameFromMeta,
+        email: sbUser.email
+      });
+      if (syncRes?.success && syncRes?.token && syncRes?.user) {
+        sessionToken = syncRes.token;
+        sessionUser = syncRes.user;
+      }
+    } catch (syncErr) {
+      console.warn('Backend session sync warning:', syncErr.response?.data?.message || syncErr.message);
+    }
+
+    setToken(sessionToken);
+    setUser(sessionUser);
+    localStorage.setItem('expiry_token', sessionToken);
+    localStorage.setItem('expiry_user', JSON.stringify(sessionUser));
+
+    return { token: sessionToken, user: sessionUser };
+  };
+
+  // Load and verify session on initial mount + listen for Supabase auth state changes
   useEffect(() => {
     let isMounted = true;
 
-    async function loadUser() {
-      if (token) {
-        if (!isValidJwtFormat(token)) {
-          localStorage.removeItem('expiry_token');
-          localStorage.removeItem('expiry_user');
-          if (isMounted) {
-            setToken(null);
-            setUser(null);
-            setLoading(false);
+    async function initAuth() {
+      try {
+        if (supabase) {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session && isMounted) {
+            const existingToken = localStorage.getItem('expiry_token');
+            if (!isValidJwtFormat(existingToken)) {
+              await syncSessionWithBackend(session);
+            } else {
+              try {
+                const res = await authService.getProfile();
+                if (isMounted && res?.success && res?.user) {
+                  setUser(res.user);
+                  localStorage.setItem('expiry_user', JSON.stringify(res.user));
+                }
+              } catch (err) {
+                if (err.response?.status === 401 && isMounted) {
+                  await syncSessionWithBackend(session);
+                }
+              }
+            }
+          } else if (token) {
+            try {
+              const res = await authService.getProfile();
+              if (isMounted && res?.success && res?.user) {
+                setUser(res.user);
+                localStorage.setItem('expiry_user', JSON.stringify(res.user));
+              }
+            } catch (err) {
+              if (err.response?.status === 401 && isMounted) {
+                localStorage.removeItem('expiry_token');
+                localStorage.removeItem('expiry_user');
+                setToken(null);
+                setUser(null);
+              }
+            }
           }
-          return;
         }
-
-        try {
-          const res = await authService.getProfile();
-          if (isMounted && res?.success && res?.user) {
-            setUser(res.user);
-            localStorage.setItem('expiry_user', JSON.stringify(res.user));
-          }
-        } catch (err) {
-          if (err.response?.status === 401 && isMounted) {
-            localStorage.removeItem('expiry_token');
-            localStorage.removeItem('expiry_user');
-            setToken(null);
-            setUser(null);
-          }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
         }
-      }
-      if (isMounted) {
-        setLoading(false);
       }
     }
 
-    loadUser();
+    initAuth();
+
+    let subscription = null;
+    if (supabase) {
+      const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+        if (!isMounted) return;
+        if (event === 'SIGNED_OUT') {
+          setToken(null);
+          setUser(null);
+          localStorage.removeItem('expiry_token');
+          localStorage.removeItem('expiry_user');
+        } else if (event === 'TOKEN_REFRESHED' && session) {
+          await syncSessionWithBackend(session);
+        }
+      });
+      subscription = data?.subscription;
+    }
 
     return () => {
       isMounted = false;
+      subscription?.unsubscribe();
     };
-  }, [token]);
+  }, []);
 
-  // Register with Name, Email, and Password via backend API (receives signed JWT)
+  // Register with Name, Email, and Password using Supabase Auth
   const register = async (name, email, password) => {
     const cleanName = (name || '').trim();
     const cleanEmail = (email || '').toLowerCase().trim();
@@ -87,25 +160,39 @@ export function AuthProvider({ children }) {
       throw new Error('Name, email, and password are required.');
     }
 
-    const res = await authService.register({
-      name: cleanName,
+    const client = getSupabaseClient();
+    const { data, error } = await client.auth.signUp({
       email: cleanEmail,
-      password
+      password,
+      options: {
+        data: {
+          full_name: cleanName
+        }
+      }
     });
 
-    if (!res?.success || !res?.token || !res?.user) {
-      throw new Error(res?.message || 'Registration failed. Please try again.');
+    if (error) {
+      throw new Error(error.message);
     }
 
-    setToken(res.token);
-    setUser(res.user);
-    localStorage.setItem('expiry_token', res.token);
-    localStorage.setItem('expiry_user', JSON.stringify(res.user));
+    if (data?.session) {
+      const synced = await syncSessionWithBackend(data.session, cleanName);
+      return {
+        success: true,
+        requiresEmailConfirmation: false,
+        user: synced.user,
+        token: synced.token
+      };
+    }
 
-    return { success: true, user: res.user, token: res.token };
+    return {
+      success: true,
+      requiresEmailConfirmation: true,
+      message: 'Account created! Please check your email to confirm your account before signing in.'
+    };
   };
 
-  // Login with Email and Password via backend API (receives signed JWT)
+  // Login with Email and Password using Supabase Auth
   const login = async (email, password) => {
     const cleanEmail = (email || '').toLowerCase().trim();
 
@@ -113,21 +200,33 @@ export function AuthProvider({ children }) {
       throw new Error('Please enter both email and password.');
     }
 
-    const res = await authService.login({ email: cleanEmail, password });
+    const client = getSupabaseClient();
+    const { data, error } = await client.auth.signInWithPassword({
+      email: cleanEmail,
+      password
+    });
 
-    if (!res?.success || !res?.token || !res?.user) {
-      throw new Error(res?.message || 'Invalid email or password.');
+    if (error) {
+      throw new Error(error.message);
     }
 
-    setToken(res.token);
-    setUser(res.user);
-    localStorage.setItem('expiry_token', res.token);
-    localStorage.setItem('expiry_user', JSON.stringify(res.user));
+    if (!data?.session) {
+      throw new Error('Unable to establish an active session. Please check if your email is confirmed.');
+    }
 
-    return { success: true, user: res.user, token: res.token };
+    const synced = await syncSessionWithBackend(data.session);
+    return { success: true, user: synced.user, token: synced.token };
   };
 
-  const logout = () => {
+  // Logout without deleting any user product data
+  const logout = async () => {
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch (err) {
+        console.warn('Supabase signOut warning:', err.message);
+      }
+    }
     setToken(null);
     setUser(null);
     localStorage.removeItem('expiry_token');

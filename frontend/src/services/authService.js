@@ -11,6 +11,19 @@ export const authService = {
     return res.data;
   },
 
+  async syncSupabaseUser(supabaseToken, userData = {}) {
+    const res = await api.post(
+      '/auth/supabase-sync',
+      { supabaseToken, ...userData },
+      {
+        headers: {
+          Authorization: `Bearer ${supabaseToken}`
+        }
+      }
+    );
+    return res.data;
+  },
+
   async getProfile() {
     const res = await api.get('/auth/profile');
     return res.data;

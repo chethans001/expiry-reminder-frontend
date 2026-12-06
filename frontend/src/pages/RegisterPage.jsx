@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Clock, Lock, Mail, User, ArrowRight, AlertCircle } from 'lucide-react';
+import { Clock, Lock, Mail, User, ArrowRight, AlertCircle, CheckCircle } from 'lucide-react';
 
 export default function RegisterPage() {
   const [name, setName] = useState('');
@@ -10,6 +10,7 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
 
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -34,10 +35,15 @@ export default function RegisterPage() {
     try {
       setLoading(true);
       setError('');
-      await register(name, email, password);
+      setSuccessMessage('');
+      const result = await register(name, email, password);
+      if (result?.requiresEmailConfirmation) {
+        setSuccessMessage(result.message);
+        return;
+      }
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Registration failed. Try again.');
+      setError(err?.message || err?.response?.data?.message || 'Unable to register account.');
     } finally {
       setLoading(false);
     }
@@ -64,6 +70,13 @@ export default function RegisterPage() {
         </div>
 
         <div className="glass-card p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-xl">
+          {successMessage && (
+            <div className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 shrink-0" />
+              <span>{successMessage}</span>
+            </div>
+          )}
+
           {error && (
             <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
