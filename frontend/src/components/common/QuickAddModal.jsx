@@ -127,9 +127,11 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
       setSaving(true);
       setError('');
 
+      const selectedCat = categories.find((c) => String(c.id) === String(formData.categoryId));
       const data = new FormData();
       data.append('name', formData.name.trim());
       data.append('categoryId', formData.categoryId);
+      if (selectedCat?.name) data.append('categoryName', selectedCat.name);
       data.append('expiryDate', formData.expiryDate);
       data.append('storageLocation', formData.storageLocation);
       data.append('quantity', formData.quantity);

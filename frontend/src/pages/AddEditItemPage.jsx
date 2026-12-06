@@ -176,9 +176,11 @@ export default function AddEditItemPage() {
       setSaving(true);
       setError('');
 
+      const selectedCat = categories.find((c) => String(c.id) === String(categoryId));
       const formData = new FormData();
       formData.append('name', name.trim());
       formData.append('categoryId', categoryId);
+      if (selectedCat?.name) formData.append('categoryName', selectedCat.name);
       formData.append('expiryDate', expiryDate);
       formData.append('storageLocation', storageLocation);
       formData.append('quantity', quantity);
