@@ -1,0 +1,8 @@
+{
+  "appId": "com.expiryreminder.app",
+  "appName": "Expiry Reminder",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
