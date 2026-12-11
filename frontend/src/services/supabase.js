@@ -5,7 +5,15 @@ function cleanEnv(val) {
   return val.trim().replace(/^["']|["']$/g, '').trim();
 }
 
-const supabaseUrl = cleanEnv(import.meta.env.VITE_SUPABASE_URL);
+const rawSupabaseUrl = cleanEnv(import.meta.env.VITE_SUPABASE_URL);
+let supabaseUrl = '';
+try {
+  if (rawSupabaseUrl) {
+    supabaseUrl = new URL(rawSupabaseUrl).origin;
+  }
+} catch {
+  supabaseUrl = '';
+}
 const supabaseAnonKey = cleanEnv(import.meta.env.VITE_SUPABASE_ANON_KEY);
 
 export const isSupabaseConfigured = Boolean(
