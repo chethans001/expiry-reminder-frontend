@@ -48,27 +48,28 @@ export function AuthProvider({ children }) {
       sbUser.email?.split('@')[0] ||
       'User';
 
-    let sessionToken = session.access_token;
-    let sessionUser = {
-      id: sbUser.id,
-      name: nameFromMeta,
-      email: sbUser.email,
-      avatar: sbUser.user_metadata?.avatar_url || null,
-      createdAt: sbUser.created_at
-    };
-
+    let syncRes;
     try {
-      const syncRes = await authService.syncSupabaseUser(session.access_token, {
+      syncRes = await authService.syncSupabaseUser(session.access_token, {
         name: nameFromMeta,
         email: sbUser.email
       });
-      if (syncRes?.success && syncRes?.token && syncRes?.user) {
-        sessionToken = syncRes.token;
-        sessionUser = syncRes.user;
-      }
     } catch (syncErr) {
-      console.warn('Backend session sync warning:', syncErr.response?.data?.message || syncErr.message);
+      const syncMsg =
+        syncErr?.response?.data?.message ||
+        syncErr?.message ||
+        'Unable to reach backend server to synchronize your account.';
+      throw new Error(`Backend account sync failed: ${syncMsg}`);
     }
+
+    if (!syncRes?.success || !syncRes?.token || !syncRes?.user) {
+      throw new Error(
+        syncRes?.message || 'Backend account sync failed. Please try logging in again.'
+      );
+    }
+
+    const sessionToken = syncRes.token;
+    const sessionUser = syncRes.user;
 
     setToken(sessionToken);
     setUser(sessionUser);
@@ -92,7 +93,17 @@ export function AuthProvider({ children }) {
               !isValidJwtFormat(existingToken) || existingToken === session.access_token;
 
             if (needsBackendSync) {
-              await syncSessionWithBackend(session);
+              try {
+                await syncSessionWithBackend(session);
+              } catch (syncErr) {
+                console.warn('Initial backend session sync failed:', syncErr.message);
+                if (isMounted) {
+                  localStorage.removeItem('expiry_token');
+                  localStorage.removeItem('expiry_user');
+                  setToken(null);
+                  setUser(null);
+                }
+              }
             } else {
               try {
                 const res = await authService.getProfile();
@@ -102,7 +113,17 @@ export function AuthProvider({ children }) {
                 }
               } catch (err) {
                 if (err.response?.status === 401 && isMounted) {
-                  await syncSessionWithBackend(session);
+                  try {
+                    await syncSessionWithBackend(session);
+                  } catch (syncErr) {
+                    console.warn('Backend session re-sync failed:', syncErr.message);
+                    if (isMounted) {
+                      localStorage.removeItem('expiry_token');
+                      localStorage.removeItem('expiry_user');
+                      setToken(null);
+                      setUser(null);
+                    }
+                  }
                 }
               }
             }
@@ -135,7 +156,11 @@ export function AuthProvider({ children }) {
         } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
           const existingToken = localStorage.getItem('expiry_token');
           if (!isValidJwtFormat(existingToken) || existingToken === session.access_token || event === 'TOKEN_REFRESHED') {
-            await syncSessionWithBackend(session);
+            try {
+              await syncSessionWithBackend(session);
+            } catch (syncErr) {
+              console.warn('Auth state backend sync warning:', syncErr.message);
+            }
           }
         }
       });
