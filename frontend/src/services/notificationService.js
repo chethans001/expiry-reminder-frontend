@@ -41,11 +41,6 @@ export const notificationService = {
     return res.data;
   },
 
-  async sendTestEmail() {
-    const res = await api.post('/notifications/test-email');
-    return res.data;
-  },
-
   async registerDeviceToken(token, platform = 'android') {
     const res = await api.post('/notifications/register-device', { token, platform });
     return res.data;

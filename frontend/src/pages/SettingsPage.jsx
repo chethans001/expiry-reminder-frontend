@@ -14,8 +14,7 @@ import {
   Shield,
   Clock,
   RefreshCw,
-  AlertCircle,
-  Send
+  AlertCircle
 } from 'lucide-react';
 
 export default function SettingsPage() {
@@ -25,7 +24,6 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [updatingEmail, setUpdatingEmail] = useState(false);
-  const [sendingTestEmail, setSendingTestEmail] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [email, setEmail] = useState(user?.email || '');
@@ -100,24 +98,6 @@ export default function SettingsPage() {
       setError(err.message || 'Failed to update email address.');
     } finally {
       setUpdatingEmail(false);
-    }
-  };
-
-  const handleSendTestEmail = async () => {
-    try {
-      setSendingTestEmail(true);
-      setError('');
-      setMessage('');
-      const res = await notificationService.sendTestEmail();
-      if (res?.success) {
-        setMessage(res.message || 'Test email sent successfully!');
-      } else {
-        setError(res?.message || 'Failed to send test email.');
-      }
-    } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to send test email.');
-    } finally {
-      setSendingTestEmail(false);
     }
   };
 
@@ -205,7 +185,7 @@ export default function SettingsPage() {
             placeholder="your-email@example.com"
             className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
           />
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
             <button
               type="submit"
               disabled={updatingEmail}
@@ -213,15 +193,6 @@ export default function SettingsPage() {
             >
               <Save className="w-3.5 h-3.5" />
               <span>{updatingEmail ? 'Updating...' : 'Update Email'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSendTestEmail}
-              disabled={sendingTestEmail}
-              className="px-4 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>{sendingTestEmail ? 'Sending...' : 'Send Test Email'}</span>
             </button>
           </div>
         </form>
