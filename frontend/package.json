@@ -12,6 +12,7 @@
   "dependencies": {
     "@capacitor/android": "^7.6.11",
     "@capacitor/core": "^7.6.11",
+    "@capacitor/push-notifications": "^7.0.7",
     "@supabase/supabase-js": "^2.119.0",
     "autoprefixer": "^10.6.2",
     "axios": "^1.21.1",

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "452386933665",
+    "project_id": "expiry-reminder-992c4",
+    "storage_bucket": "expiry-reminder-992c4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:452386933665:android:297e50cfeaa4fb171ed9e0",
+        "android_client_info": {
+          "package_name": "com.expiryreminder.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDKEDZl1-pxd0Hpjj1kw9CRaU2FWDpMYrQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { NotificationProvider } from './context/NotificationContext';
+import { initPushNotifications } from './utils/pushNotifications';
 
 // Components
 import Navbar from './components/common/Navbar';
@@ -34,6 +35,26 @@ function AppLayout() {
   const { isAuthenticated, loading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+
+    let cleanup = () => {};
+    let cancelled = false;
+
+    initPushNotifications().then((fn) => {
+      if (cancelled) {
+        fn();
+      } else {
+        cleanup = fn;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
+  }, [isAuthenticated]);
 
   if (loading) {
     return (
