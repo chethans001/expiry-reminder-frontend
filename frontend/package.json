@@ -17,6 +17,7 @@
     "autoprefixer": "^10.6.2",
     "axios": "^1.21.1",
     "canvas-confetti": "^1.9.4",
+    "firebase": "^13.5.0",
     "framer-motion": "^14.14.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
