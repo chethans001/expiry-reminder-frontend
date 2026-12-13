@@ -3,6 +3,8 @@ import { notificationService } from '../services/notificationService';
 import { authService } from '../services/authService';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { Capacitor } from '@capacitor/core';
+import { requestAndRegisterWebPush } from '../utils/pushNotifications';
 import {
   Settings,
   Bell,
@@ -24,6 +26,10 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [updatingEmail, setUpdatingEmail] = useState(false);
+  const [enablingWebPush, setEnablingWebPush] = useState(false);
+  const [webPushPerm, setWebPushPerm] = useState(
+    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
+  );
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [email, setEmail] = useState(user?.email || '');
@@ -98,6 +104,27 @@ export default function SettingsPage() {
       setError(err.message || 'Failed to update email address.');
     } finally {
       setUpdatingEmail(false);
+    }
+  };
+
+  const handleEnableWebPush = async () => {
+    try {
+      setEnablingWebPush(true);
+      setError('');
+      setMessage('');
+      const res = await requestAndRegisterWebPush();
+      if (typeof Notification !== 'undefined') {
+        setWebPushPerm(Notification.permission);
+      }
+      if (res?.success) {
+        setMessage(res.message || 'Browser push notifications enabled!');
+      } else {
+        setError(res?.message || 'Unable to enable browser push notifications.');
+      }
+    } catch (err) {
+      setError(err?.message || 'Unable to enable browser push notifications.');
+    } finally {
+      setEnablingWebPush(false);
     }
   };
 
@@ -197,6 +224,44 @@ export default function SettingsPage() {
           </div>
         </form>
       </div>
+
+      {/* Browser Push Notifications Card (Web only) */}
+      {!Capacitor.isNativePlatform() && typeof Notification !== 'undefined' && (
+        <div className="glass-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <Bell className="w-4 h-4 text-indigo-500" />
+              <span>Browser Push Notifications</span>
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Status:{' '}
+              <span className="font-semibold capitalize">
+                {webPushPerm === 'granted'
+                  ? 'Allowed'
+                  : webPushPerm === 'denied'
+                    ? 'Blocked in browser settings'
+                    : 'Not enabled yet'}
+              </span>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleEnableWebPush}
+            disabled={enablingWebPush}
+            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50 w-fit"
+          >
+            <Bell className="w-3.5 h-3.5" />
+            <span>
+              {enablingWebPush
+                ? 'Enabling...'
+                : webPushPerm === 'granted'
+                  ? 'Sync Browser Notifications'
+                  : 'Enable Browser Notifications'}
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Theme Preference Card */}
       <div className="glass-card p-6 flex items-center justify-between">

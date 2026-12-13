@@ -4,12 +4,16 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getMessaging, getToken, onMessage, isSupported } from 'firebase/messaging';
 import { notificationService } from '../services/notificationService';
 
+let webRegistrationInFlight = null;
+let webTokenRegisteredInSession = false;
+let webMessageUnsubscribe = null;
+
 function cleanEnv(val) {
   if (!val || typeof val !== 'string') return '';
   return val.trim().replace(/^["']|["']$/g, '').trim();
 }
 
-function getFirebaseWebConfig() {
+export function getFirebaseWebConfigStatus() {
   const apiKey = cleanEnv(import.meta.env.VITE_FIREBASE_API_KEY);
   const projectId = cleanEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID) || 'expiry-reminder-992c4';
   const authDomain = cleanEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN) || `${projectId}.firebaseapp.com`;
@@ -18,95 +22,195 @@ function getFirebaseWebConfig() {
   const appId = cleanEnv(import.meta.env.VITE_FIREBASE_APP_ID);
   const vapidKey = cleanEnv(import.meta.env.VITE_FIREBASE_VAPID_KEY);
 
-  if (!apiKey || !projectId || !messagingSenderId || !appId || !vapidKey) {
-    return null;
+  const missingEnvVars = [];
+  if (!apiKey) missingEnvVars.push('VITE_FIREBASE_API_KEY');
+  if (!projectId) missingEnvVars.push('VITE_FIREBASE_PROJECT_ID');
+  if (!messagingSenderId) missingEnvVars.push('VITE_FIREBASE_MESSAGING_SENDER_ID');
+  if (!appId) missingEnvVars.push('VITE_FIREBASE_APP_ID');
+  if (!vapidKey) missingEnvVars.push('VITE_FIREBASE_VAPID_KEY');
+
+  if (missingEnvVars.length > 0) {
+    return { valid: false, missingEnvVars, config: null };
   }
 
   return {
-    firebaseConfig: {
-      apiKey,
-      authDomain,
-      projectId,
-      storageBucket,
-      messagingSenderId,
-      appId
-    },
-    vapidKey
+    valid: true,
+    missingEnvVars: [],
+    config: {
+      firebaseConfig: {
+        apiKey,
+        authDomain,
+        projectId,
+        storageBucket,
+        messagingSenderId,
+        appId
+      },
+      vapidKey
+    }
   };
 }
 
-async function initWebPushNotifications() {
+async function registerWebPushTokenInternal({ requestPermission = true } = {}) {
   if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
-    return () => {};
+    const msg = 'Browser does not support Notifications or Service Workers.';
+    console.warn('[WebPush]', msg);
+    return { success: false, message: msg };
   }
 
   const supported = await isSupported().catch(() => false);
   if (!supported) {
-    return () => {};
+    const msg = 'Firebase Messaging is not supported in this browser.';
+    console.warn('[WebPush]', msg);
+    return { success: false, message: msg };
   }
 
-  const webConfig = getFirebaseWebConfig();
-  if (!webConfig) {
-    return () => {};
+  const configStatus = getFirebaseWebConfigStatus();
+  if (!configStatus.valid) {
+    const msg = `Missing Firebase configuration: ${configStatus.missingEnvVars.join(', ')}`;
+    console.error('[WebPush]', msg);
+    return { success: false, message: msg };
   }
 
-  let unsubscribeOnMessage = () => {};
+  let permission = Notification.permission;
+  console.info(`[WebPush] Current Notification.permission: ${permission}`);
 
-  try {
-    let permission = Notification.permission;
-    if (permission === 'default') {
+  if (permission === 'default' && requestPermission) {
+    try {
       permission = await Notification.requestPermission();
+      console.info(`[WebPush] Notification.requestPermission() result: ${permission}`);
+    } catch (permErr) {
+      const msg = `Permission request failed: ${permErr?.message || permErr}`;
+      console.error('[WebPush]', msg);
+      return { success: false, permission, message: msg };
     }
+  }
 
-    if (permission !== 'granted') {
-      return () => {};
-    }
+  if (permission !== 'granted') {
+    const msg =
+      permission === 'denied'
+        ? 'Browser notifications are blocked. Please allow notifications in browser site settings.'
+        : 'Notification permission has not been granted yet.';
+    console.info('[WebPush]', msg);
+    return { success: false, permission, message: msg };
+  }
 
-    const { firebaseConfig, vapidKey } = webConfig;
-    const swUrl = `/firebase-messaging-sw.js?config=${encodeURIComponent(JSON.stringify(firebaseConfig))}`;
-    const registration = await navigator.serviceWorker.register(swUrl);
-    await navigator.serviceWorker.ready;
+  if (webTokenRegisteredInSession) {
+    return { success: true, permission, message: 'Browser push notifications are enabled.' };
+  }
 
-    const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-    const messaging = getMessaging(app);
+  if (webRegistrationInFlight) {
+    return webRegistrationInFlight;
+  }
 
-    const token = await getToken(messaging, {
-      vapidKey,
-      serviceWorkerRegistration: registration
-    });
+  webRegistrationInFlight = (async () => {
+    try {
+      const { firebaseConfig, vapidKey } = configStatus.config;
+      const swUrl = `/firebase-messaging-sw.js?config=${encodeURIComponent(JSON.stringify(firebaseConfig))}`;
 
-    if (token) {
+      console.info('[WebPush] Registering service worker...');
+      const registration = await navigator.serviceWorker.register(swUrl);
+      await navigator.serviceWorker.ready;
+      console.info('[WebPush] Service worker is ready.');
+
+      const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+      const messaging = getMessaging(app);
+
+      console.info('[WebPush] Requesting FCM web token...');
+      const token = await getToken(messaging, {
+        vapidKey,
+        serviceWorkerRegistration: registration
+      });
+
+      if (!token) {
+        const msg = 'Firebase getToken() returned an empty token.';
+        console.error('[WebPush]', msg);
+        return { success: false, permission, message: msg };
+      }
+
+      console.info('[WebPush] Browser FCM token generated. Registering with backend...');
       localStorage.setItem('fcm_web_token', token);
+
       try {
         await notificationService.registerDeviceToken(token, 'web');
-      } catch (err) {
-        console.warn('Failed to register web FCM token with backend:', err?.message || err);
+      } catch (apiErr) {
+        const msg = apiErr?.response?.data?.message || apiErr?.message || 'Backend device registration failed.';
+        console.error('[WebPush] Backend registration failed:', msg);
+        return { success: false, permission, message: `Backend registration failed: ${msg}` };
       }
-      window.dispatchEvent(new CustomEvent('fcmTokenRegistered', { detail: { registered: true, platform: 'web' } }));
-    }
 
-    unsubscribeOnMessage = onMessage(messaging, (payload) => {
-      window.dispatchEvent(new CustomEvent('pushNotificationReceived', { detail: payload }));
-      if (Notification.permission === 'granted' && payload?.notification?.title) {
-        try {
-          new Notification(payload.notification.title, {
-            body: payload.notification.body || '',
-            icon: '/favicon.svg'
-          });
-        } catch {
-          // ignore if Notification constructor is blocked in current context
-        }
+      webTokenRegisteredInSession = true;
+      console.info('[WebPush] Backend device registration succeeded (platform=web).');
+      window.dispatchEvent(new CustomEvent('fcmTokenRegistered', { detail: { registered: true, platform: 'web' } }));
+
+      if (!webMessageUnsubscribe) {
+        webMessageUnsubscribe = onMessage(messaging, (payload) => {
+          window.dispatchEvent(new CustomEvent('pushNotificationReceived', { detail: payload }));
+          if (Notification.permission === 'granted' && payload?.notification?.title) {
+            try {
+              new Notification(payload.notification.title, {
+                body: payload.notification.body || '',
+                icon: '/favicon.svg'
+              });
+            } catch {
+              // ignore if Notification constructor is blocked in current context
+            }
+          }
+        });
       }
-    });
-  } catch (err) {
-    console.warn('Web push notification setup skipped:', err?.message || err);
+
+      return { success: true, permission, message: 'Browser push notifications enabled!' };
+    } catch (err) {
+      const msg = err?.message || 'Web push initialization failed.';
+      console.error('[WebPush] Initialization error:', msg);
+      return { success: false, permission, message: msg };
+    } finally {
+      webRegistrationInFlight = null;
+    }
+  })();
+
+  return webRegistrationInFlight;
+}
+
+/**
+ * Triggered from a user click (e.g. Settings button) to request permission & register web push.
+ */
+export async function requestAndRegisterWebPush() {
+  if (Capacitor.isNativePlatform()) {
+    return { success: false, message: 'Use Android app notification settings on native devices.' };
+  }
+  return registerWebPushTokenInternal({ requestPermission: true });
+}
+
+async function initWebPushNotifications() {
+  await registerWebPushTokenInternal({ requestPermission: true });
+
+  const handleVisibilityChange = () => {
+    if (
+      typeof document !== 'undefined' &&
+      document.visibilityState === 'visible' &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted' &&
+      !webTokenRegisteredInSession
+    ) {
+      registerWebPushTokenInternal({ requestPermission: false });
+    }
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
   }
 
   return () => {
-    try {
-      unsubscribeOnMessage();
-    } catch {
-      // ignore cleanup error
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
+    if (webMessageUnsubscribe) {
+      try {
+        webMessageUnsubscribe();
+      } catch {
+        // ignore cleanup error
+      }
+      webMessageUnsubscribe = null;
     }
   };
 }
