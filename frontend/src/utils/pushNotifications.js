@@ -215,6 +215,44 @@ async function initWebPushNotifications() {
   };
 }
 
+const recentForegroundChimes = new Map();
+
+function playForegroundReminderChime(notification) {
+  try {
+    const key = notification?.id || `${notification?.title || ''}:${notification?.body || ''}`;
+    const now = Date.now();
+    const lastPlayed = recentForegroundChimes.get(key) || 0;
+    if (now - lastPlayed < 4000) {
+      return;
+    }
+    recentForegroundChimes.set(key, now);
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const playNote = (freq, startOffset, duration) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + startOffset);
+      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + startOffset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + startOffset);
+      osc.stop(ctx.currentTime + startOffset + duration);
+    };
+    playNote(1046.5, 0, 0.25);
+    playNote(1318.5, 0.14, 0.45);
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 800);
+  } catch {
+    // Ignore audio context errors when device/webview restricts autoplay
+  }
+}
+
 /**
  * Initializes push notifications for native Android (Capacitor) or web browsers (FCM Web Push).
  */
@@ -226,6 +264,19 @@ export async function initPushNotifications() {
   const listenerHandles = [];
 
   try {
+    try {
+      await PushNotifications.createChannel({
+        id: 'expiry_reminders_v2',
+        name: 'Expiry Reminders',
+        description: 'Alerts for expiring soon, expiring today, and expired products',
+        importance: 4,
+        sound: 'expiry_reminder_tone',
+        vibration: true
+      });
+    } catch (channelErr) {
+      console.warn('Could not create Android notification channel:', channelErr?.message || channelErr);
+    }
+
     let permStatus = await PushNotifications.checkPermissions();
 
     if (permStatus.receive === 'prompt') {
@@ -256,6 +307,7 @@ export async function initPushNotifications() {
     listenerHandles.push(errHandle);
 
     const recvHandle = await PushNotifications.addListener('pushNotificationReceived', (notification) => {
+      playForegroundReminderChime(notification);
       window.dispatchEvent(new CustomEvent('pushNotificationReceived', { detail: notification }));
     });
     listenerHandles.push(recvHandle);

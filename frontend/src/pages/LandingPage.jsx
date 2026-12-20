@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { useAuth } from '../context/AuthContext';
 import AppLogo from '../components/common/AppLogo';
 import {
+  Clock,
   ShieldCheck,
   Bell,
   Calendar,
