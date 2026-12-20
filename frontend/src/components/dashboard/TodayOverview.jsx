@@ -7,17 +7,17 @@ export default function TodayOverview({ user, stats, onQuickAdd }) {
   const userName = user?.name ? user.name.split(' ')[0] : 'there';
 
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 text-white p-6 sm:p-8 shadow-xl shadow-indigo-200 dark:shadow-none">
-      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white p-5 sm:p-8 shadow-xl shadow-indigo-200/70 dark:shadow-none">
+      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-semibold tracking-wide text-indigo-100 mb-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] sm:text-xs font-semibold tracking-wide text-blue-50 mb-3">
             <Calendar className="w-3.5 h-3.5" />
             <span>Today, {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight">
             {greeting}, {userName}!
           </h1>
-          <p className="text-indigo-100 text-sm mt-1 max-w-xl">
+          <p className="text-indigo-100 text-xs sm:text-sm mt-1.5 max-w-xl leading-relaxed">
             {stats?.expiringToday > 0 ? (
               <span className="font-semibold text-amber-300">
                 ⚠️ You have {stats.expiringToday} item(s) expiring today!

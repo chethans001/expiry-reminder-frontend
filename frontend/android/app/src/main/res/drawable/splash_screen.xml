@@ -2,8 +2,8 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@drawable/ic_launcher_background" />
     <item
-        android:width="120dp"
-        android:height="120dp"
-        android:drawable="@drawable/ic_launcher_foreground"
+        android:width="240dp"
+        android:height="288dp"
+        android:drawable="@drawable/splash_brand"
         android:gravity="center" />
 </layer-list>

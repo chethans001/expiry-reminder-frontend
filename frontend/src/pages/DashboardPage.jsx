@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { reportService } from '../services/reportService';
 import { productService } from '../services/productService';
 import StatCard from '../components/common/StatCard';
+import EmptyState from '../components/common/EmptyState';
+import ConfirmDialog from '../components/common/ConfirmDialog';
 import TodayOverview from '../components/dashboard/TodayOverview';
 import DistributionChart from '../components/dashboard/DistributionChart';
 import CategoryBreakdown from '../components/dashboard/CategoryBreakdown';
@@ -17,7 +19,6 @@ import {
   Clock,
   AlertTriangle,
   AlertCircle,
-  Plus,
   ArrowRight,
   Sparkles,
   RefreshCw
@@ -31,8 +32,10 @@ export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
       const res = await reportService.getDashboardOverview();
@@ -44,11 +47,21 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+
+    // Auto-refresh dashboard counts when items are added from BottomNav, Navbar, or other modals
+    const handleItemAdded = () => {
+      fetchDashboardData();
+    };
+    window.addEventListener('itemAdded', handleItemAdded);
+
+    return () => {
+      window.removeEventListener('itemAdded', handleItemAdded);
+    };
+  }, [fetchDashboardData]);
 
   const handleToggleFavorite = async (id) => {
     try {
@@ -68,12 +81,17 @@ export default function DashboardPage() {
     }
   };
 
-  const handleDeleteItem = async (item) => {
+  const handleConfirmDelete = async () => {
+    if (!itemToDelete) return;
     try {
-      await productService.deleteItem(item.id);
+      setDeleting(true);
+      await productService.deleteItem(itemToDelete.id);
+      setItemToDelete(null);
       fetchDashboardData();
     } catch (err) {
       console.error(err);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -91,7 +109,7 @@ export default function DashboardPage() {
   const stats = data?.stats || {};
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
+    <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-200">
       {/* 1. Welcome Message & Today's Overview */}
       <TodayOverview
         user={user}
@@ -100,13 +118,14 @@ export default function DashboardPage() {
       />
 
       {/* 2. Key Statistics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <StatCard
           title="Total Items"
           value={stats.totalItems || 0}
           subtitle="Household products"
           icon={Package}
-          color="indigo"
+          color="blue"
+          className="col-span-2 lg:col-span-1"
           onClick={() => navigate('/items')}
         />
         <StatCard
@@ -156,7 +175,7 @@ export default function DashboardPage() {
       <CategoryBreakdown categories={data?.categoryBreakdown || []} />
 
       {/* 5. Recently Added Items Section */}
-      <div className="glass-card p-6">
+      <div className="glass-card p-4 sm:p-6">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
@@ -167,17 +186,21 @@ export default function DashboardPage() {
           </div>
           <button
             onClick={() => navigate('/items')}
-            className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold hover:underline flex items-center gap-0.5"
+            className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold hover:underline flex items-center gap-0.5 shrink-0"
           >
-            <span>View All Items</span>
+            <span>View All</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
         {(!data?.recentlyAdded || data.recentlyAdded.length === 0) ? (
-          <p className="text-xs text-slate-400 text-center py-8">
-            No items added yet. Click Quick Add Item to get started!
-          </p>
+          <EmptyState
+            icon={Package}
+            title="No items tracked yet"
+            description="Add your first grocery, medicine, or household product to start tracking expiry dates."
+            actionLabel="Quick Add Item"
+            onAction={() => setIsQuickAddOpen(true)}
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {data.recentlyAdded.map((item) => (
@@ -186,7 +209,7 @@ export default function DashboardPage() {
                 item={item}
                 onView={(item) => setSelectedItem(item)}
                 onEdit={(item) => navigate(`/items/edit/${item.id}`)}
-                onDelete={handleDeleteItem}
+                onDelete={(item) => setItemToDelete(item)}
                 onToggleFavorite={handleToggleFavorite}
                 onUseItem={handleUseItem}
               />
@@ -201,7 +224,7 @@ export default function DashboardPage() {
         item={selectedItem}
         onClose={() => setSelectedItem(null)}
         onEdit={(item) => navigate(`/items/edit/${item.id}`)}
-        onDelete={handleDeleteItem}
+        onDelete={(item) => setItemToDelete(item)}
         onItemUpdated={fetchDashboardData}
       />
 
@@ -210,6 +233,18 @@ export default function DashboardPage() {
         isOpen={isQuickAddOpen}
         onClose={() => setIsQuickAddOpen(false)}
         onItemAdded={fetchDashboardData}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={!!itemToDelete}
+        onClose={() => setItemToDelete(null)}
+        onConfirm={handleConfirmDelete}
+        loading={deleting}
+        title="Move to Trash?"
+        message={`Are you sure you want to move "${itemToDelete?.name}" to Trash? You can restore it anytime from the Trash page.`}
+        confirmText="Move to Trash"
+        variant="danger"
       />
     </div>
   );
