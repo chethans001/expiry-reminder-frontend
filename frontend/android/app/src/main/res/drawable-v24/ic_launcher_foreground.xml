@@ -2,34 +2,49 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-
-    <!-- Subtle soft ring behind clock -->
+    android:viewportWidth="512"
+    android:viewportHeight="512">
     <path
-        android:fillColor="#1FFFFFFF"
-        android:pathData="M54,54m-26,0a26,26 0,1 1,52 0a26,26 0,1 1,-52 0" />
-
-    <!-- Outer clock circle -->
+        android:fillColor="#0EA5E9"
+        android:pathData="M358,106 A168,168 0 1,0 326,420 A150,150 0 1,1 358,106 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M164,148 H330 A34,34 0 0,1 364,182 V316 A34,34 0 0,1 330,350 H164 A34,34 0 0,1 130,316 V182 A34,34 0 0,1 164,148 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#020B3B"
+        android:strokeWidth="10"
+        android:pathData="M196,114 A16,16 0 0,1 212,130 V152 A16,16 0 0,1 196,168 A16,16 0 0,1 180,152 V130 A16,16 0 0,1 196,114 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#020B3B"
+        android:strokeWidth="10"
+        android:pathData="M298,114 A16,16 0 0,1 314,130 V152 A16,16 0 0,1 298,168 A16,16 0 0,1 282,152 V130 A16,16 0 0,1 298,114 Z" />
+    <path
+        android:fillColor="#020B3B"
+        android:pathData="M166,190 H188 A6,6 0 0,1 194,196 V214 A6,6 0 0,1 188,220 H166 A6,6 0 0,1 160,214 V196 A6,6 0 0,1 166,190 Z
+                          M220,190 H242 A6,6 0 0,1 248,196 V214 A6,6 0 0,1 242,220 H220 A6,6 0 0,1 214,214 V196 A6,6 0 0,1 220,190 Z
+                          M274,190 H296 A6,6 0 0,1 302,196 V214 A6,6 0 0,1 296,220 H274 A6,6 0 0,1 268,214 V196 A6,6 0 0,1 274,190 Z
+                          M166,236 H188 A6,6 0 0,1 194,242 V260 A6,6 0 0,1 188,266 H166 A6,6 0 0,1 160,260 V242 A6,6 0 0,1 166,236 Z
+                          M220,236 H242 A6,6 0 0,1 248,242 V260 A6,6 0 0,1 242,266 H220 A6,6 0 0,1 214,260 V242 A6,6 0 0,1 220,236 Z
+                          M166,282 H188 A6,6 0 0,1 194,288 V306 A6,6 0 0,1 188,312 H166 A6,6 0 0,1 160,306 V288 A6,6 0 0,1 166,282 Z
+                          M220,282 H242 A6,6 0 0,1 248,288 V306 A6,6 0 0,1 242,312 H220 A6,6 0 0,1 214,306 V288 A6,6 0 0,1 220,282 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#020B3B"
+        android:strokeWidth="14"
+        android:pathData="M332,238 A78,78 0 1,1 331.9,238 Z" />
+    <path
+        android:fillColor="#020B3B"
+        android:pathData="M332,252 H332 A4,4 0 0,1 336,256 V264 A4,4 0 0,1 332,268 A4,4 0 0,1 328,264 V256 A4,4 0 0,1 332,252 Z
+                          M332,364 H332 A4,4 0 0,1 336,368 V376 A4,4 0 0,1 332,380 A4,4 0 0,1 328,376 V368 A4,4 0 0,1 332,364 Z
+                          M272,312 H280 A4,4 0 0,1 284,316 A4,4 0 0,1 280,320 H272 A4,4 0 0,1 268,316 A4,4 0 0,1 272,312 Z
+                          M384,312 H392 A4,4 0 0,1 396,316 A4,4 0 0,1 392,320 H384 A4,4 0 0,1 380,316 A4,4 0 0,1 384,312 Z" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M54,32A22,22 0,1 1,53.99 32Z"
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="#020B3B"
+        android:strokeWidth="12"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:strokeWidth="4.5" />
-
-    <!-- Clock hands (12 o'clock to 4 o'clock) -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M54,41V54L63,59.5"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="4.5" />
-
-    <!-- Reminder accent dot -->
-    <path
-        android:fillColor="#FDE68A"
-        android:pathData="M71,35m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+        android:pathData="M332,276 L332,316 L364,316" />
 </vector>

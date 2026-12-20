@@ -4,10 +4,19 @@ import { authService } from '../services/authService';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { Capacitor } from '@capacitor/core';
-import { requestAndRegisterWebPush } from '../utils/pushNotifications';
+import {
+  requestAndRegisterWebPush,
+  disableWebPush,
+  enableAndroidPush,
+  disableAndroidPush,
+  getAndroidNotificationStatus,
+  isPlatformPushEnabled
+} from '../utils/pushNotifications';
 import {
   Settings,
   Bell,
+  Smartphone,
+  Globe,
   Mail,
   Moon,
   Sun,
@@ -23,13 +32,28 @@ export default function SettingsPage() {
   const { theme, toggleTheme } = useTheme();
   const { user, updateUser } = useAuth();
 
+  const isNative = Capacitor.isNativePlatform();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [updatingEmail, setUpdatingEmail] = useState(false);
-  const [enablingWebPush, setEnablingWebPush] = useState(false);
+  const [togglingWebPush, setTogglingWebPush] = useState(false);
+  const [togglingAndroidPush, setTogglingAndroidPush] = useState(false);
   const [webPushPerm, setWebPushPerm] = useState(
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
+  const [androidPerm, setAndroidPerm] = useState('unknown');
+  const [webPushEnabled, setWebPushEnabled] = useState(() =>
+    isPlatformPushEnabled('web', user?.id)
+  );
+  const [androidPushEnabled, setAndroidPushEnabled] = useState(() =>
+    isPlatformPushEnabled('android', user?.id)
+  );
+  const [devicePushStatus, setDevicePushStatus] = useState({
+    androidEnabled: false,
+    androidDeviceCount: 0,
+    webEnabled: false,
+    webDeviceCount: 0
+  });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [email, setEmail] = useState(user?.email || '');
@@ -54,7 +78,17 @@ export default function SettingsPage() {
 
   useEffect(() => {
     loadPreferences();
-  }, []);
+    if (isNative) {
+      getAndroidNotificationStatus().then((st) => {
+        setAndroidPerm(st.permission);
+      });
+    }
+  }, [isNative]);
+
+  useEffect(() => {
+    setWebPushEnabled(isPlatformPushEnabled('web', user?.id));
+    setAndroidPushEnabled(isPlatformPushEnabled('android', user?.id));
+  }, [user?.id]);
 
   const loadPreferences = async () => {
     try {
@@ -62,6 +96,9 @@ export default function SettingsPage() {
       const res = await notificationService.getPreferences();
       if (res.success && res.preferences) {
         setPref(res.preferences);
+      }
+      if (res.devicePushStatus) {
+        setDevicePushStatus(res.devicePushStatus);
       }
     } catch (err) {
       console.error(err);
@@ -107,24 +144,74 @@ export default function SettingsPage() {
     }
   };
 
-  const handleEnableWebPush = async () => {
+  const handleToggleWebPush = async () => {
+    if (isNative) {
+      setError('To enable or disable Website / Chrome notifications for your browser, please open the website in Chrome.');
+      return;
+    }
+
     try {
-      setEnablingWebPush(true);
+      setTogglingWebPush(true);
       setError('');
       setMessage('');
-      const res = await requestAndRegisterWebPush();
-      if (typeof Notification !== 'undefined') {
-        setWebPushPerm(Notification.permission);
-      }
-      if (res?.success) {
-        setMessage(res.message || 'Browser push notifications enabled!');
+      if (webPushEnabled && webPushPerm === 'granted') {
+        const res = await disableWebPush(user?.id);
+        setWebPushEnabled(false);
+        setMessage(res.message);
+        loadPreferences();
       } else {
-        setError(res?.message || 'Unable to enable browser push notifications.');
+        const res = await requestAndRegisterWebPush(user?.id);
+        if (typeof Notification !== 'undefined') {
+          setWebPushPerm(Notification.permission);
+        }
+        if (res?.success) {
+          setWebPushEnabled(true);
+          setMessage(res.message || 'Website / Chrome notifications enabled!');
+          loadPreferences();
+        } else {
+          setWebPushEnabled(false);
+          setError(res?.message || 'Unable to enable Website / Chrome notifications.');
+        }
       }
     } catch (err) {
-      setError(err?.message || 'Unable to enable browser push notifications.');
+      setError(err?.message || 'Unable to update Website / Chrome notifications.');
     } finally {
-      setEnablingWebPush(false);
+      setTogglingWebPush(false);
+    }
+  };
+
+  const handleToggleAndroidPush = async () => {
+    if (!isNative) {
+      setError('To enable or disable Android App notifications for a phone, open Settings inside the Expiry Reminder Android app.');
+      return;
+    }
+
+    try {
+      setTogglingAndroidPush(true);
+      setError('');
+      setMessage('');
+      if (androidPushEnabled && androidPerm === 'granted') {
+        const res = await disableAndroidPush(user?.id);
+        setAndroidPushEnabled(false);
+        setMessage(res.message);
+        loadPreferences();
+      } else {
+        const res = await enableAndroidPush(user?.id);
+        const st = await getAndroidNotificationStatus();
+        setAndroidPerm(st.permission);
+        if (res?.success) {
+          setAndroidPushEnabled(true);
+          setMessage(res.message || 'Android App notifications enabled!');
+          loadPreferences();
+        } else {
+          setAndroidPushEnabled(false);
+          setError(res?.message || 'Unable to enable Android App notifications.');
+        }
+      }
+    } catch (err) {
+      setError(err?.message || 'Unable to update Android App notifications.');
+    } finally {
+      setTogglingAndroidPush(false);
     }
   };
 
@@ -225,43 +312,130 @@ export default function SettingsPage() {
         </form>
       </div>
 
-      {/* Browser Push Notifications Card (Web only) */}
-      {!Capacitor.isNativePlatform() && typeof Notification !== 'undefined' && (
-        <div className="glass-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <Bell className="w-4 h-4 text-indigo-500" />
-              <span>Browser Push Notifications</span>
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Status:{' '}
-              <span className="font-semibold capitalize">
-                {webPushPerm === 'granted'
-                  ? 'Allowed'
-                  : webPushPerm === 'denied'
-                    ? 'Blocked in browser settings'
-                    : 'Not enabled yet'}
-              </span>
-            </p>
+      {/* Independent Android & Website/Chrome Push Notification Settings */}
+      <div className="glass-card p-6 sm:p-8 space-y-4">
+        <div>
+          <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <Bell className="w-4 h-4 text-indigo-500" />
+            <span>Push Notification Devices</span>
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Control Android app and Chrome/website push notifications independently without affecting email reminders
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          {/* A. Android App Notifications */}
+          <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/40 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-indigo-500 shrink-0" />
+                <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  Android App Notifications
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {isNative ? (
+                  androidPerm === 'denied' ? (
+                    <span className="text-rose-600 dark:text-rose-400 font-medium">
+                      Blocked in Android settings — allow notifications in your phone&apos;s App Info
+                    </span>
+                  ) : androidPushEnabled && androidPerm === 'granted' ? (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                      Enabled on this Android device
+                    </span>
+                  ) : (
+                    <span>Disabled on this Android device</span>
+                  )
+                ) : devicePushStatus.androidEnabled ? (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                    Active on {devicePushStatus.androidDeviceCount} Android device(s) — manage inside the Android app
+                  </span>
+                ) : (
+                  <span>No Android device registered yet — enable inside the Android app</span>
+                )}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isNative ? androidPushEnabled && androidPerm === 'granted' : devicePushStatus.androidEnabled}
+              onClick={handleToggleAndroidPush}
+              disabled={togglingAndroidPush}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
+                (isNative ? androidPushEnabled && androidPerm === 'granted' : devicePushStatus.androidEnabled)
+                  ? 'bg-indigo-600'
+                  : 'bg-slate-300 dark:bg-slate-700'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                  (isNative ? androidPushEnabled && androidPerm === 'granted' : devicePushStatus.androidEnabled)
+                    ? 'translate-x-5'
+                    : 'translate-x-0'
+                }`}
+              />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleEnableWebPush}
-            disabled={enablingWebPush}
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50 w-fit"
-          >
-            <Bell className="w-3.5 h-3.5" />
-            <span>
-              {enablingWebPush
-                ? 'Enabling...'
-                : webPushPerm === 'granted'
-                  ? 'Sync Browser Notifications'
-                  : 'Enable Browser Notifications'}
-            </span>
-          </button>
+          {/* B. Website / Chrome Notifications */}
+          <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/40 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Globe className="w-4 h-4 text-indigo-500 shrink-0" />
+                <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  Website / Chrome Notifications
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {!isNative ? (
+                  webPushPerm === 'denied' ? (
+                    <span className="text-rose-600 dark:text-rose-400 font-medium">
+                      Blocked in browser settings — click the lock/tune icon in your browser address bar to allow
+                    </span>
+                  ) : webPushPerm === 'unsupported' ? (
+                    <span>Browser push notifications are not supported in this browser</span>
+                  ) : webPushEnabled && webPushPerm === 'granted' ? (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                      Enabled in this browser
+                    </span>
+                  ) : (
+                    <span>Disabled in this browser</span>
+                  )
+                ) : devicePushStatus.webEnabled ? (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                    Active on {devicePushStatus.webDeviceCount} browser(s) — manage on the website in Chrome
+                  </span>
+                ) : (
+                  <span>No browser registered yet — enable on the website in Chrome</span>
+                )}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!isNative ? webPushEnabled && webPushPerm === 'granted' : devicePushStatus.webEnabled}
+              onClick={handleToggleWebPush}
+              disabled={togglingWebPush || (!isNative && webPushPerm === 'unsupported')}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
+                (!isNative ? webPushEnabled && webPushPerm === 'granted' : devicePushStatus.webEnabled)
+                  ? 'bg-indigo-600'
+                  : 'bg-slate-300 dark:bg-slate-700'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                  (!isNative ? webPushEnabled && webPushPerm === 'granted' : devicePushStatus.webEnabled)
+                    ? 'translate-x-5'
+                    : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
         </div>
-      )}
+      </div>
 
       {/* Theme Preference Card */}
       <div className="glass-card p-6 flex items-center justify-between">

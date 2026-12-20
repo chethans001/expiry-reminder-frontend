@@ -1,4 +1,5 @@
 import React from 'react';
+import { Capacitor } from '@capacitor/core';
 import { getGreeting } from '../../utils/dateUtils';
 import { Plus, Calendar, Download } from 'lucide-react';
 
@@ -31,14 +32,16 @@ export default function TodayOverview({ user, stats, onQuickAdd }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <a
-            href="https://github.com/chethans001/expiry-reminder-frontend/releases/download/v1.0.0/Expire-reminder.apk"
-            download="Expire-reminder.apk"
-            className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white font-bold text-xs shadow-lg shadow-black/10 transition active:scale-95"
-          >
-            <Download className="w-4 h-4" />
-            <span>Download Android App</span>
-          </a>
+          {!Capacitor.isNativePlatform() && (
+            <a
+              href="https://github.com/chethans001/expiry-reminder-frontend/releases/download/v1.0.0/Expire-reminder.apk"
+              download="Expire-reminder.apk"
+              className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white font-bold text-xs shadow-lg shadow-black/10 transition active:scale-95"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download Android App</span>
+            </a>
+          )}
           <button
             onClick={onQuickAdd}
             className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-indigo-700 font-bold text-xs shadow-lg shadow-black/10 hover:bg-indigo-50 transition active:scale-95"

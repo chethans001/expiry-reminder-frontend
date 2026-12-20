@@ -2,12 +2,33 @@ import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getMessaging, getToken, onMessage, isSupported } from 'firebase/messaging';
+import { getMessaging, getToken, deleteToken, onMessage, isSupported } from 'firebase/messaging';
 import { notificationService } from '../services/notificationService';
 
 let webRegistrationInFlight = null;
 let webTokenRegisteredInSession = false;
 let webMessageUnsubscribe = null;
+let nativePushInitialized = false;
+
+function getPrefKey(platform, userId) {
+  return `push_pref_${platform}_${userId || 'default'}`;
+}
+
+export function isPlatformPushEnabled(platform, userId) {
+  try {
+    return localStorage.getItem(getPrefKey(platform, userId)) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function setPlatformPushEnabled(platform, userId, enabled) {
+  try {
+    localStorage.setItem(getPrefKey(platform, userId), enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function cleanEnv(val) {
   if (!val || typeof val !== 'string') return '';
@@ -175,14 +196,71 @@ async function registerWebPushTokenInternal({ requestPermission = true } = {}) {
 /**
  * Triggered from a user click (e.g. Settings button) to request permission & register web push.
  */
-export async function requestAndRegisterWebPush() {
+export async function requestAndRegisterWebPush(userId) {
   if (Capacitor.isNativePlatform()) {
     return { success: false, message: 'Use Android app notification settings on native devices.' };
   }
+  setPlatformPushEnabled('web', userId, true);
   return registerWebPushTokenInternal({ requestPermission: true });
 }
 
-async function initWebPushNotifications() {
+export async function disableWebPush(userId) {
+  if (Capacitor.isNativePlatform()) {
+    return { success: false, message: 'Browser notifications can only be unsubscribed from a web browser.' };
+  }
+
+  setPlatformPushEnabled('web', userId, false);
+  webTokenRegisteredInSession = false;
+
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      for (const reg of registrations) {
+        if (reg.active?.scriptURL?.includes('firebase-messaging-sw.js')) {
+          const sub = await reg.pushManager.getSubscription();
+          if (sub) {
+            await sub.unsubscribe();
+          }
+        }
+      }
+    }
+
+    const configStatus = getFirebaseWebConfigStatus();
+    if (configStatus.valid && getApps().length > 0) {
+      const messaging = getMessaging(getApp());
+      await deleteToken(messaging).catch(() => {});
+    }
+  } catch (err) {
+    console.warn('[WebPush] Unsubscribe warning:', err?.message || err);
+  }
+
+  const savedToken = localStorage.getItem('fcm_web_token');
+  if (savedToken) {
+    try {
+      await notificationService.unregisterDeviceToken(savedToken);
+    } catch (err) {
+      console.warn('[WebPush] Backend unregister warning:', err?.message || err);
+    }
+    localStorage.removeItem('fcm_web_token');
+  }
+
+  if (webMessageUnsubscribe) {
+    try {
+      webMessageUnsubscribe();
+    } catch {
+      // ignore
+    }
+    webMessageUnsubscribe = null;
+  }
+
+  window.dispatchEvent(new CustomEvent('fcmTokenRegistered', { detail: { registered: false, platform: 'web' } }));
+  return { success: true, message: 'Website / Chrome notifications disabled for this browser.' };
+}
+
+async function initWebPushNotifications(userId) {
+  if (!isPlatformPushEnabled('web', userId)) {
+    return () => {};
+  }
   await registerWebPushTokenInternal({ requestPermission: true });
 
   const handleVisibilityChange = () => {
@@ -254,12 +332,80 @@ function playForegroundReminderChime(notification) {
   }
 }
 
+export async function getAndroidNotificationStatus() {
+  if (!Capacitor.isNativePlatform()) {
+    return { supported: false, permission: 'unsupported', hasToken: false };
+  }
+  try {
+    const perm = await PushNotifications.checkPermissions();
+    const hasToken = Boolean(localStorage.getItem('fcm_token'));
+    return { supported: true, permission: perm.receive, hasToken };
+  } catch {
+    return { supported: true, permission: 'unknown', hasToken: Boolean(localStorage.getItem('fcm_token')) };
+  }
+}
+
+export async function enableAndroidPush(userId) {
+  if (!Capacitor.isNativePlatform()) {
+    return { success: false, message: 'Android notifications can only be enabled inside the Android app.' };
+  }
+
+  try {
+    let permStatus = await PushNotifications.checkPermissions();
+    if (permStatus.receive === 'prompt' || permStatus.receive === 'prompt-with-rationale') {
+      permStatus = await PushNotifications.requestPermissions();
+    }
+    if (permStatus.receive !== 'granted') {
+      setPlatformPushEnabled('android', userId, false);
+      return {
+        success: false,
+        permission: permStatus.receive,
+        message: 'Android notification permission is blocked. Please allow notifications in Android App Settings.'
+      };
+    }
+
+    setPlatformPushEnabled('android', userId, true);
+    const existingToken = localStorage.getItem('fcm_token');
+    if (existingToken) {
+      await notificationService.registerDeviceToken(existingToken, Capacitor.getPlatform());
+    }
+    await initPushNotifications(userId);
+    return { success: true, permission: 'granted', message: 'Android App notifications enabled!' };
+  } catch (err) {
+    return { success: false, message: err?.message || 'Failed to enable Android notifications.' };
+  }
+}
+
+export async function disableAndroidPush(userId) {
+  if (!Capacitor.isNativePlatform()) {
+    return { success: false, message: 'Android device tokens can only be unregistered from the Android app.' };
+  }
+
+  setPlatformPushEnabled('android', userId, false);
+  const existingToken = localStorage.getItem('fcm_token');
+  if (existingToken) {
+    try {
+      await notificationService.unregisterDeviceToken(existingToken);
+    } catch (err) {
+      console.warn('Failed to unregister Android FCM token:', err?.message || err);
+    }
+    localStorage.removeItem('fcm_token');
+  }
+
+  window.dispatchEvent(new CustomEvent('fcmTokenRegistered', { detail: { registered: false, platform: 'android' } }));
+  return { success: true, message: 'Android App notifications disabled for this device.' };
+}
+
 /**
  * Initializes push notifications for native Android (Capacitor) or web browsers (FCM Web Push).
  */
-export async function initPushNotifications() {
+export async function initPushNotifications(userId) {
   if (!Capacitor.isNativePlatform()) {
-    return initWebPushNotifications();
+    return initWebPushNotifications(userId);
+  }
+
+  if (!isPlatformPushEnabled('android', userId)) {
+    return () => {};
   }
 
   const listenerHandles = [];
@@ -296,6 +442,11 @@ export async function initPushNotifications() {
       }
     } catch (localPermErr) {
       console.warn('Local notification permission check skipped:', localPermErr?.message || localPermErr);
+    }
+
+    if (nativePushInitialized) {
+      await PushNotifications.register();
+      return () => {};
     }
 
     const regHandle = await PushNotifications.addListener('registration', async (token) => {
@@ -362,11 +513,15 @@ export async function initPushNotifications() {
     listenerHandles.push(localActionHandle);
 
     await PushNotifications.register();
+    nativePushInitialized = true;
   } catch (err) {
     console.warn('Push notification setup skipped:', err?.message || err);
   }
 
   return () => {
+    if (listenerHandles.length > 0) {
+      nativePushInitialized = false;
+    }
     listenerHandles.forEach((handle) => {
       try {
         handle.remove();

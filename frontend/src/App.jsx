@@ -45,7 +45,7 @@ function PageLoader() {
 
 // Protected App Layout
 function AppLayout() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, user } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -66,7 +66,7 @@ function AppLayout() {
     let cleanup = () => {};
     let cancelled = false;
 
-    initPushNotifications().then((fn) => {
+    initPushNotifications(user?.id).then((fn) => {
       if (cancelled) {
         fn();
       } else {
@@ -78,7 +78,7 @@ function AppLayout() {
       cancelled = true;
       cleanup();
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.id]);
 
   if (loading) {
     return (
