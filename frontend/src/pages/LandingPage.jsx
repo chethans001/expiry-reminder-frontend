@@ -10,7 +10,8 @@ import {
   Calendar,
   Sparkles,
   ArrowRight,
-  CheckCircle
+  CheckCircle,
+  Download
 } from 'lucide-react';
 
 export default function LandingPage() {
@@ -95,7 +96,7 @@ export default function LandingPage() {
             A beautiful personal productivity app to keep track of everyday food, dairy, pantry staples, cosmetics, and essential medicines with timely, smart reminders.
           </p>
 
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5 max-w-md mx-auto">
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5 max-w-2xl mx-auto">
             <Link
               to="/register"
               className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-200 dark:shadow-none transition flex items-center justify-center gap-1.5"
@@ -109,6 +110,14 @@ export default function LandingPage() {
             >
               <span>Sign In</span>
             </Link>
+            <a
+              href="https://github.com/chethans001/expiry-reminder-frontend/releases/download/v1.0.0/Expire-reminder.apk"
+              download="Expire-reminder.apk"
+              className="w-full sm:w-auto px-6 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download Android App</span>
+            </a>
           </div>
 
           {/* Value Props Row */}
