@@ -9,20 +9,27 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.View;
-import android.view.ViewGroup;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.WindowCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
     public static final String EXPIRY_CHANNEL_ID = "expiry_reminders_v2";
+    private volatile boolean keepSplashOnScreen = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Use single native Android SplashScreen (sharp vector Option 2 logo from Frame 1, no duplicate overlay)
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
+        splashScreen.setKeepOnScreenCondition(() -> keepSplashOnScreen);
+
         super.onCreate(savedInstanceState);
+
+        // Keep splash brief and smooth (~1.2s) while WebView initializes
+        new Handler(Looper.getMainLooper()).postDelayed(() -> keepSplashOnScreen = false, 1200);
 
         // Ensure WebView content sits cleanly below the Android status bar (no overlap)
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
@@ -37,28 +44,6 @@ public class MainActivity extends BridgeActivity {
             settings.setSupportZoom(false);
             settings.setBuiltInZoomControls(false);
             settings.setDisplayZoomControls(false);
-        }
-
-        // Display branded deep-navy splash overlay (Option 2 logo + "Expiry Reminder") across Android 8-15
-        final ViewGroup content = findViewById(android.R.id.content);
-        if (content != null) {
-            final View splashOverlay = getLayoutInflater().inflate(R.layout.splash_overlay, content, false);
-            content.addView(splashOverlay);
-
-            new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                if (splashOverlay.getParent() == null) {
-                    return;
-                }
-                splashOverlay.animate()
-                    .alpha(0f)
-                    .setDuration(250)
-                    .withEndAction(() -> {
-                        if (splashOverlay.getParent() instanceof ViewGroup) {
-                            ((ViewGroup) splashOverlay.getParent()).removeView(splashOverlay);
-                        }
-                    })
-                    .start();
-            }, 2000);
         }
     }
 
