@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="180dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <!-- Blue crescent surrounding the calendar -->
+    <path
+        android:fillColor="#1D8BF1"
+        android:pathData="M358,106 A168,168 0 1,0 326,420 A150,150 0 1,1 358,106 Z" />
+    <!-- White calendar body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M164,148 H330 A34,34 0 0,1 364,182 V316 A34,34 0 0,1 330,350 H164 A34,34 0 0,1 130,316 V182 A34,34 0 0,1 164,148 Z" />
+    <!-- Calendar top rings with navy outline -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#020B3B"
+        android:strokeWidth="10"
+        android:pathData="M196,114 A16,16 0 0,1 212,130 V152 A16,16 0 0,1 180,152 V130 A16,16 0 0,1 196,114 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#020B3B"
+        android:strokeWidth="10"
+        android:pathData="M298,114 A16,16 0 0,1 314,130 V152 A16,16 0 0,1 282,152 V130 A16,16 0 0,1 298,114 Z" />
+    <!-- Navy date squares -->
+    <path android:fillColor="#020B3B" android:pathData="M166,190 H188 A6,6 0 0,1 194,196 V214 A6,6 0 0,1 188,220 H166 A6,6 0 0,1 160,214 V196 A6,6 0 0,1 166,190 Z" />
+    <path android:fillColor="#020B3B" android:pathData="M220,190 H242 A6,6 0 0,1 248,196 V214 A6,6 0 0,1 242,220 H220 A6,6 0 0,1 214,214 V196 A6,6 0 0,1 220,190 Z" />
+    <path android:fillColor="#020B3B" android:pathData="M274,190 H296 A6,6 0 0,1 302,196 V214 A6,6 0 0,1 296,220 H274 A6,6 0 0,1 268,214 V196 A6,6 0 0,1 274,190 Z" />
+    <path android:fillColor="#020B3B" android:pathData="M166,236 H188 A6,6 0 0,1 194,242 V260 A6,6 0 0,1 188,266 H166 A6,6 0 0,1 160,260 V242 A6,6 0 0,1 166,236 Z" />
+    <path android:fillColor="#020B3B" android:pathData="M220,236 H242 A6,6 0 0,1 248,242 V260 A6,6 0 0,1 242,266 H220 A6,6 0 0,1 214,260 V242 A6,6 0 0,1 220,236 Z" />
+    <path android:fillColor="#020B3B" android:pathData="M166,282 H188 A6,6 0 0,1 194,288 V306 A6,6 0 0,1 188,312 H166 A6,6 0 0,1 160,306 V288 A6,6 0 0,1 166,282 Z" />
+    <path android:fillColor="#020B3B" android:pathData="M220,282 H242 A6,6 0 0,1 248,288 V306 A6,6 0 0,1 242,312 H220 A6,6 0 0,1 214,306 V288 A6,6 0 0,1 220,282 Z" />
+    <!-- Overlapping white clock with deep navy ring -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#020B3B"
+        android:strokeWidth="14"
+        android:pathData="M332,238 A78,78 0 1,0 332,394 A78,78 0 1,0 332,238 Z" />
+    <!-- Clock ticks -->
+    <path android:fillColor="#020B3B" android:pathData="M328,252 H336 V268 H328 Z" />
+    <path android:fillColor="#020B3B" android:pathData="M328,364 H336 V380 H328 Z" />
+    <path android:fillColor="#020B3B" android:pathData="M268,312 H284 V320 H268 Z" />
+    <path android:fillColor="#020B3B" android:pathData="M380,312 H396 V320 H380 Z" />
+    <!-- Clock hands -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#020B3B"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M332,276 L332,316 L364,316" />
+</vector>

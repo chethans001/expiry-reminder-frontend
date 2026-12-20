@@ -33,10 +33,6 @@ export default function LandingPage() {
     return <Navigate to="/dashboard" replace />;
   }
 
-  if (isNative && !authLoading && !isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 selection:bg-indigo-500 selection:text-white">
       {/* Header Navigation */}
