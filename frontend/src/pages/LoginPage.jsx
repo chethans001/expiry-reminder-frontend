@@ -68,7 +68,7 @@ export default function LoginPage() {
             </span>
           </Link>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-4">
-            Welcome back
+            Welcome to Expiry Reminder
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Sign in to manage your household items and expiry dates
