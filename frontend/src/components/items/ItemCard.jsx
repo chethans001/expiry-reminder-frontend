@@ -137,8 +137,8 @@ export default function ItemCard({
       </div>
 
       {/* Card Action Bar */}
-      <div className="mt-3 pt-2.5 flex items-center justify-between gap-1 border-t border-slate-50 dark:border-slate-800/80">
-        <span className="text-xs text-slate-400 font-medium">
+      <div className="mt-3 pt-2.5 flex items-center justify-between gap-1 border-t border-slate-100 dark:border-slate-800/80">
+        <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
           Qty: {item.quantity} {item.unit || 'pcs'}
         </span>
 
@@ -146,30 +146,30 @@ export default function ItemCard({
           <button
             onClick={() => onUseItem(item.id)}
             title="Mark as used (+1)"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition"
+            className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 transition"
           >
-            <Check className="w-3.5 h-3.5" />
+            <Check className="w-4 h-4" />
           </button>
           <button
             onClick={() => onView(item)}
             title="View Details"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition"
+            className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 transition"
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="w-4 h-4" />
           </button>
           <button
             onClick={() => onEdit(item)}
             title="Edit Item"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition"
+            className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 transition"
           >
-            <Edit2 className="w-3.5 h-3.5" />
+            <Edit2 className="w-4 h-4" />
           </button>
           <button
             onClick={() => onDelete(item)}
             title="Move to Trash"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700 transition"
+            className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700 active:scale-95 transition"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-4 h-4" />
           </button>
         </div>
       </div>

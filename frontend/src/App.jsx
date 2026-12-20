@@ -8,7 +8,9 @@ import { initPushNotifications } from './utils/pushNotifications';
 // Components
 import Navbar from './components/common/Navbar';
 import Sidebar from './components/common/Sidebar';
+import BottomNav from './components/common/BottomNav';
 import QuickAddModal from './components/common/QuickAddModal';
+import { Clock } from 'lucide-react';
 
 // Pages
 import LandingPage from './pages/LandingPage';
@@ -58,8 +60,14 @@ function AppLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900">
-        <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-900 px-4">
+        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25 animate-pulse">
+          <Clock className="w-7 h-7" />
+        </div>
+        <div className="text-center">
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">ExpiryReminder</p>
+          <p className="text-xs text-slate-400 mt-0.5">Loading your items...</p>
+        </div>
       </div>
     );
   }
@@ -78,10 +86,12 @@ function AppLayout() {
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-full overflow-hidden">
+        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-full overflow-hidden">
           <Outlet context={{ openQuickAdd: () => setQuickAddOpen(true) }} />
         </main>
       </div>
+
+      <BottomNav onOpenQuickAdd={() => setQuickAddOpen(true)} />
 
       <QuickAddModal
         isOpen={quickAddOpen}
