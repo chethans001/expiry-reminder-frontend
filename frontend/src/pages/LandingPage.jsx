@@ -19,7 +19,7 @@ export default function LandingPage() {
   const isNative = Capacitor.isNativePlatform();
   const hasSavedToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('expiry_token'));
 
-  if (authLoading && (isNative || hasSavedToken)) {
+  if (authLoading && hasSavedToken) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-900 px-4 pt-safe">
         <AppLogo className="w-16 h-16 shadow-lg animate-pulse" rounded="rounded-2xl" />

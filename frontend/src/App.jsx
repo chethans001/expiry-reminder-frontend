@@ -1,42 +1,64 @@
-import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { NotificationProvider } from './context/NotificationContext';
 import { initPushNotifications } from './utils/pushNotifications';
 
-// Components
+// Core Components
 import Navbar from './components/common/Navbar';
 import Sidebar from './components/common/Sidebar';
 import BottomNav from './components/common/BottomNav';
-import QuickAddModal from './components/common/QuickAddModal';
 import AppLogo from './components/common/AppLogo';
 
-// Pages
+// Core Pages (eagerly loaded for instant first-screen & dashboard render)
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
 import DashboardPage from './pages/DashboardPage';
-import MyItemsPage from './pages/MyItemsPage';
-import AddEditItemPage from './pages/AddEditItemPage';
-import ItemDetailsPage from './pages/ItemDetailsPage';
-import CategoriesPage from './pages/CategoriesPage';
-import ExpiringSoonPage from './pages/ExpiringSoonPage';
-import ExpiredItemsPage from './pages/ExpiredItemsPage';
-import CalendarPage from './pages/CalendarPage';
-import NotificationsPage from './pages/NotificationsPage';
-import FavoritesPage from './pages/FavoritesPage';
-import TrashPage from './pages/TrashPage';
-import ProfilePage from './pages/ProfilePage';
-import SettingsPage from './pages/SettingsPage';
+
+// Lazy-loaded Secondary Pages & Modals
+const QuickAddModal = lazy(() => import('./components/common/QuickAddModal'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const MyItemsPage = lazy(() => import('./pages/MyItemsPage'));
+const AddEditItemPage = lazy(() => import('./pages/AddEditItemPage'));
+const ItemDetailsPage = lazy(() => import('./pages/ItemDetailsPage'));
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
+const ExpiringSoonPage = lazy(() => import('./pages/ExpiringSoonPage'));
+const ExpiredItemsPage = lazy(() => import('./pages/ExpiredItemsPage'));
+const CalendarPage = lazy(() => import('./pages/CalendarPage'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+const FavoritesPage = lazy(() => import('./pages/FavoritesPage'));
+const TrashPage = lazy(() => import('./pages/TrashPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+
+function PageLoader() {
+  return (
+    <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 px-4">
+      <AppLogo className="w-12 h-12 shadow-md animate-pulse" rounded="rounded-2xl" />
+      <p className="text-xs text-slate-400 font-medium">Loading...</p>
+    </div>
+  );
+}
 
 // Protected App Layout
 function AppLayout() {
   const { isAuthenticated, loading } = useAuth();
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+
+  useEffect(() => {
+    const handleNotificationTap = () => {
+      navigate('/notifications');
+    };
+    window.addEventListener('pushNotificationActionPerformed', handleNotificationTap);
+    return () => {
+      window.removeEventListener('pushNotificationActionPerformed', handleNotificationTap);
+    };
+  }, [navigate]);
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
@@ -91,14 +113,18 @@ function AppLayout() {
 
       <BottomNav onOpenQuickAdd={() => setQuickAddOpen(true)} />
 
-      <QuickAddModal
-        isOpen={quickAddOpen}
-        onClose={() => setQuickAddOpen(false)}
-        onItemAdded={() => {
-          // Dispatches custom event to reload active views
-          window.dispatchEvent(new Event('itemAdded'));
-        }}
-      />
+      {quickAddOpen && (
+        <Suspense fallback={null}>
+          <QuickAddModal
+            isOpen={quickAddOpen}
+            onClose={() => setQuickAddOpen(false)}
+            onItemAdded={() => {
+              // Dispatches custom event to reload active views
+              window.dispatchEvent(new Event('itemAdded'));
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -109,7 +135,8 @@ export default function App() {
       <AuthProvider>
         <NotificationProvider>
           <BrowserRouter>
-            <Routes>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
               {/* Public Routes */}
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -137,7 +164,8 @@ export default function App() {
 
               {/* Catch-all redirect */}
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+              </Routes>
+            </Suspense>
           </BrowserRouter>
         </NotificationProvider>
       </AuthProvider>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { reportService } from '../services/reportService';
 import { productService } from '../services/productService';
@@ -6,13 +6,14 @@ import StatCard from '../components/common/StatCard';
 import EmptyState from '../components/common/EmptyState';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import TodayOverview from '../components/dashboard/TodayOverview';
-import DistributionChart from '../components/dashboard/DistributionChart';
 import CategoryBreakdown from '../components/dashboard/CategoryBreakdown';
 import UrgentReminders from '../components/dashboard/UrgentReminders';
-import ItemDetailsModal from '../components/items/ItemDetailsModal';
-import QuickAddModal from '../components/common/QuickAddModal';
 import ItemCard from '../components/items/ItemCard';
 import { useNavigate } from 'react-router-dom';
+
+const DistributionChart = lazy(() => import('../components/dashboard/DistributionChart'));
+const ItemDetailsModal = lazy(() => import('../components/items/ItemDetailsModal'));
+const QuickAddModal = lazy(() => import('../components/common/QuickAddModal'));
 import {
   Package,
   ShieldCheck,
@@ -168,7 +169,9 @@ export default function DashboardPage() {
           items={data?.upcomingReminders || []}
           onViewItem={(item) => setSelectedItem(item)}
         />
-        <DistributionChart distribution={data?.distribution || []} />
+        <Suspense fallback={<div className="glass-card p-6 h-64 animate-pulse" />}>
+          <DistributionChart distribution={data?.distribution || []} />
+        </Suspense>
       </div>
 
       {/* 4. Category Overview */}
@@ -219,21 +222,29 @@ export default function DashboardPage() {
       </div>
 
       {/* Item Details Modal */}
-      <ItemDetailsModal
-        isOpen={!!selectedItem}
-        item={selectedItem}
-        onClose={() => setSelectedItem(null)}
-        onEdit={(item) => navigate(`/items/edit/${item.id}`)}
-        onDelete={(item) => setItemToDelete(item)}
-        onItemUpdated={fetchDashboardData}
-      />
+      {selectedItem && (
+        <Suspense fallback={null}>
+          <ItemDetailsModal
+            isOpen={!!selectedItem}
+            item={selectedItem}
+            onClose={() => setSelectedItem(null)}
+            onEdit={(item) => navigate(`/items/edit/${item.id}`)}
+            onDelete={(item) => setItemToDelete(item)}
+            onItemUpdated={fetchDashboardData}
+          />
+        </Suspense>
+      )}
 
       {/* Quick Add Modal */}
-      <QuickAddModal
-        isOpen={isQuickAddOpen}
-        onClose={() => setIsQuickAddOpen(false)}
-        onItemAdded={fetchDashboardData}
-      />
+      {isQuickAddOpen && (
+        <Suspense fallback={null}>
+          <QuickAddModal
+            isOpen={isQuickAddOpen}
+            onClose={() => setIsQuickAddOpen(false)}
+            onItemAdded={fetchDashboardData}
+          />
+        </Suspense>
+      )}
 
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog

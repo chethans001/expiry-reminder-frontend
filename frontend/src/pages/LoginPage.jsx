@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getBaseApiUrl } from '../services/api';
 import { Lock, Mail, ArrowRight, AlertCircle, CheckCircle } from 'lucide-react';
 import AppLogo from '../components/common/AppLogo';
 
@@ -14,6 +15,11 @@ export default function LoginPage() {
   const { login, isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    // Non-blocking warm-up ping so Render wakes while the user enters credentials
+    fetch(`${getBaseApiUrl()}/health`, { method: 'GET', keepalive: true }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!authLoading && isAuthenticated) {

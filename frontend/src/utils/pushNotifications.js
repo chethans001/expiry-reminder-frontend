@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getMessaging, getToken, onMessage, isSupported } from 'firebase/messaging';
 import { notificationService } from '../services/notificationService';
@@ -279,13 +280,22 @@ export async function initPushNotifications() {
 
     let permStatus = await PushNotifications.checkPermissions();
 
-    if (permStatus.receive === 'prompt') {
+    if (permStatus.receive === 'prompt' || permStatus.receive === 'prompt-with-rationale') {
       permStatus = await PushNotifications.requestPermissions();
     }
 
     if (permStatus.receive !== 'granted') {
       console.warn('Push notification permission was not granted.');
       return () => {};
+    }
+
+    try {
+      const localPerm = await LocalNotifications.checkPermissions();
+      if (localPerm.display === 'prompt' || localPerm.display === 'prompt-with-rationale') {
+        await LocalNotifications.requestPermissions();
+      }
+    } catch (localPermErr) {
+      console.warn('Local notification permission check skipped:', localPermErr?.message || localPermErr);
     }
 
     const regHandle = await PushNotifications.addListener('registration', async (token) => {
@@ -306,9 +316,38 @@ export async function initPushNotifications() {
     });
     listenerHandles.push(errHandle);
 
-    const recvHandle = await PushNotifications.addListener('pushNotificationReceived', (notification) => {
-      playForegroundReminderChime(notification);
+    const recvHandle = await PushNotifications.addListener('pushNotificationReceived', async (notification) => {
+      const title = notification?.title || notification?.data?.title || 'Expiry Reminder';
+      const body = notification?.body || notification?.data?.body || 'You have an item expiry update.';
+      const dedupeKey = `${notification?.id || ''}:${title}:${body}`;
+      const now = Date.now();
+      const lastShown = recentForegroundChimes.get(dedupeKey) || 0;
+
       window.dispatchEvent(new CustomEvent('pushNotificationReceived', { detail: notification }));
+
+      if (now - lastShown < 5000) {
+        return;
+      }
+      recentForegroundChimes.set(dedupeKey, now);
+
+      try {
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: Math.floor((Date.now() % 2000000000) + Math.floor(Math.random() * 1000)),
+              title,
+              body,
+              channelId: 'expiry_reminders_v2',
+              smallIcon: 'ic_stat_notification',
+              sound: 'expiry_reminder_tone.wav',
+              extra: notification?.data || {}
+            }
+          ]
+        });
+      } catch (localErr) {
+        console.warn('Foreground local notification fallback:', localErr?.message || localErr);
+        playForegroundReminderChime(notification);
+      }
     });
     listenerHandles.push(recvHandle);
 
@@ -316,6 +355,11 @@ export async function initPushNotifications() {
       window.dispatchEvent(new CustomEvent('pushNotificationActionPerformed', { detail: action }));
     });
     listenerHandles.push(actionHandle);
+
+    const localActionHandle = await LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
+      window.dispatchEvent(new CustomEvent('pushNotificationActionPerformed', { detail: action }));
+    });
+    listenerHandles.push(localActionHandle);
 
     await PushNotifications.register();
   } catch (err) {

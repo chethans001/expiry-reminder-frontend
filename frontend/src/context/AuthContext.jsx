@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { authService } from '../services/authService';
 import { supabase, getSupabaseClient } from '../services/supabase';
 
@@ -8,13 +8,41 @@ function isValidJwtFormat(token) {
   return typeof token === 'string' && token.split('.').length === 3 && !token.startsWith('local_token_');
 }
 
+function isJwtUnexpired(token) {
+  if (!isValidJwtFormat(token)) return false;
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded));
+    if (typeof payload.exp === 'number') {
+      return payload.exp * 1000 > Date.now();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasStoredSupabaseSession() {
+  try {
+    return Object.keys(localStorage).some(
+      (k) => k.startsWith('sb-') && k.endsWith('-auth-token') && Boolean(localStorage.getItem(k))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
       const savedToken = localStorage.getItem('expiry_token');
-      if (!isValidJwtFormat(savedToken)) {
-        localStorage.removeItem('expiry_token');
-        localStorage.removeItem('expiry_user');
+      if (!isJwtUnexpired(savedToken)) {
+        if (savedToken && !isValidJwtFormat(savedToken)) {
+          localStorage.removeItem('expiry_token');
+          localStorage.removeItem('expiry_user');
+        }
         return null;
       }
       const saved = localStorage.getItem('expiry_user');
@@ -27,17 +55,36 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => {
     try {
       const savedToken = localStorage.getItem('expiry_token');
-      return isValidJwtFormat(savedToken) ? savedToken : null;
+      return isJwtUnexpired(savedToken) ? savedToken : null;
     } catch {
       return null;
     }
   });
 
-  const [loading, setLoading] = useState(true);
+  // Do not block UI if we already have a non-expired JWT + user, or if the user is clearly logged out
+  const [loading, setLoading] = useState(() => {
+    try {
+      const savedToken = localStorage.getItem('expiry_token');
+      const savedUser = localStorage.getItem('expiry_user');
+      if (isJwtUnexpired(savedToken) && savedUser) {
+        return false;
+      }
+      return Boolean(savedToken) || hasStoredSupabaseSession();
+    } catch {
+      return false;
+    }
+  });
+
+  const syncInFlightRef = useRef(null);
+  const syncAccessTokenRef = useRef(null);
 
   const syncSessionWithBackend = async (session, fallbackName = '') => {
     if (!session?.access_token || !session?.user) {
       throw new Error('Authentication session is missing.');
+    }
+
+    if (syncInFlightRef.current && syncAccessTokenRef.current === session.access_token) {
+      return syncInFlightRef.current;
     }
 
     const sbUser = session.user;
@@ -48,35 +95,48 @@ export function AuthProvider({ children }) {
       sbUser.email?.split('@')[0] ||
       'User';
 
-    let syncRes;
-    try {
-      syncRes = await authService.syncSupabaseUser(session.access_token, {
-        name: nameFromMeta,
-        email: sbUser.email
-      });
-    } catch (syncErr) {
-      const syncMsg =
-        syncErr?.response?.data?.message ||
-        syncErr?.message ||
-        'Unable to reach backend server to synchronize your account.';
-      throw new Error(`Backend account sync failed: ${syncMsg}`);
-    }
+    syncAccessTokenRef.current = session.access_token;
+    const syncPromise = (async () => {
+      let syncRes;
+      try {
+        syncRes = await authService.syncSupabaseUser(session.access_token, {
+          name: nameFromMeta,
+          email: sbUser.email
+        });
+      } catch (syncErr) {
+        const syncMsg =
+          syncErr?.response?.data?.message ||
+          syncErr?.message ||
+          'Unable to reach backend server to synchronize your account.';
+        const err = new Error(`Backend account sync failed: ${syncMsg}`);
+        err.status = syncErr?.response?.status;
+        throw err;
+      }
 
-    if (!syncRes?.success || !syncRes?.token || !syncRes?.user) {
-      throw new Error(
-        syncRes?.message || 'Backend account sync failed. Please try logging in again.'
-      );
-    }
+      if (!syncRes?.success || !syncRes?.token || !syncRes?.user) {
+        throw new Error(
+          syncRes?.message || 'Backend account sync failed. Please try logging in again.'
+        );
+      }
 
-    const sessionToken = syncRes.token;
-    const sessionUser = syncRes.user;
+      const sessionToken = syncRes.token;
+      const sessionUser = syncRes.user;
 
-    setToken(sessionToken);
-    setUser(sessionUser);
-    localStorage.setItem('expiry_token', sessionToken);
-    localStorage.setItem('expiry_user', JSON.stringify(sessionUser));
+      setToken(sessionToken);
+      setUser(sessionUser);
+      localStorage.setItem('expiry_token', sessionToken);
+      localStorage.setItem('expiry_user', JSON.stringify(sessionUser));
 
-    return { token: sessionToken, user: sessionUser };
+      return { token: sessionToken, user: sessionUser };
+    })().finally(() => {
+      if (syncInFlightRef.current === syncPromise) {
+        syncInFlightRef.current = null;
+        syncAccessTokenRef.current = null;
+      }
+    });
+
+    syncInFlightRef.current = syncPromise;
+    return syncPromise;
   };
 
   // Load and verify session on initial mount + listen for Supabase auth state changes
@@ -90,15 +150,15 @@ export function AuthProvider({ children }) {
           if (session && isMounted) {
             const existingToken = localStorage.getItem('expiry_token');
             const needsBackendSync =
-              !isValidJwtFormat(existingToken) || existingToken === session.access_token;
+              !isJwtUnexpired(existingToken) || existingToken === session.access_token;
 
             if (needsBackendSync) {
               try {
                 await syncSessionWithBackend(session);
               } catch (syncErr) {
                 console.warn('Initial backend session sync failed:', syncErr.message);
-                const status = syncErr?.response?.status;
-                if (isMounted && (status === 401 || status === 403 || !isValidJwtFormat(existingToken))) {
+                const status = syncErr?.status ?? syncErr?.response?.status;
+                if (isMounted && (status === 401 || status === 403 || !isJwtUnexpired(existingToken))) {
                   localStorage.removeItem('expiry_token');
                   localStorage.removeItem('expiry_user');
                   setToken(null);
@@ -118,7 +178,7 @@ export function AuthProvider({ children }) {
                     await syncSessionWithBackend(session);
                   } catch (syncErr) {
                     console.warn('Backend session re-sync failed:', syncErr.message);
-                    const status = syncErr?.response?.status;
+                    const status = syncErr?.status ?? syncErr?.response?.status;
                     if (isMounted && (status === 401 || status === 403)) {
                       localStorage.removeItem('expiry_token');
                       localStorage.removeItem('expiry_user');
@@ -132,7 +192,7 @@ export function AuthProvider({ children }) {
           } else if (isMounted) {
             // Fallback: if a valid backend JWT exists in localStorage, validate it before clearing
             const existingToken = localStorage.getItem('expiry_token');
-            if (isValidJwtFormat(existingToken)) {
+            if (isJwtUnexpired(existingToken)) {
               try {
                 const res = await authService.getProfile();
                 if (isMounted && res?.success && res?.user) {
@@ -176,7 +236,7 @@ export function AuthProvider({ children }) {
           localStorage.removeItem('expiry_user');
         } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
           const existingToken = localStorage.getItem('expiry_token');
-          if (!isValidJwtFormat(existingToken) || existingToken === session.access_token || event === 'TOKEN_REFRESHED') {
+          if (!isJwtUnexpired(existingToken) || existingToken === session.access_token || event === 'TOKEN_REFRESHED') {
             try {
               await syncSessionWithBackend(session);
             } catch (syncErr) {

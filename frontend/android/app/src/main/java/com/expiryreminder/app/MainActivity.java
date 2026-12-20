@@ -61,7 +61,7 @@ public class MainActivity extends BridgeActivity {
                         }
                     })
                     .start();
-            }, 1500);
+            }, 1000);
         }
     }
 
