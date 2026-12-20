@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
-import { Clock, Lock, ArrowRight, CheckCircle, AlertCircle } from 'lucide-react';
+import { Lock, ArrowRight, CheckCircle, AlertCircle } from 'lucide-react';
+import AppLogo from '../components/common/AppLogo';
 
 export default function ResetPasswordPage() {
   const location = useLocation();
@@ -53,9 +54,7 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 text-white flex items-center justify-center shadow-md shadow-indigo-200 dark:shadow-none group-hover:scale-105 transition">
-              <Clock className="w-5 h-5" />
-            </div>
+            <AppLogo className="w-10 h-10 shadow-md group-hover:scale-105 transition" rounded="rounded-2xl" />
             <span className="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white">
               Expiry<span className="text-indigo-600 dark:text-indigo-400">Reminder</span>
             </span>

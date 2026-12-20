@@ -1,8 +1,9 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { useAuth } from '../context/AuthContext';
+import AppLogo from '../components/common/AppLogo';
 import {
-  Clock,
   ShieldCheck,
   Bell,
   Calendar,
@@ -12,17 +13,31 @@ import {
 } from 'lucide-react';
 
 export default function LandingPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const isNative = Capacitor.isNativePlatform();
+
+  if (isNative) {
+    if (authLoading) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-900 px-4 pt-safe">
+          <AppLogo className="w-14 h-14 shadow-lg animate-pulse" rounded="rounded-2xl" />
+          <div className="text-center">
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Expiry Reminder</p>
+            <p className="text-xs text-slate-400 mt-0.5">Restoring your session...</p>
+          </div>
+        </div>
+      );
+    }
+    return <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 selection:bg-indigo-500 selection:text-white">
       {/* Header Navigation */}
-      <header className="sticky top-0 z-40 glass-panel border-b border-slate-200/60 dark:border-slate-800">
+      <header className="sticky top-0 z-40 glass-panel border-b border-slate-200/60 dark:border-slate-800 pt-safe">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 text-white flex items-center justify-center shadow-md shadow-indigo-200 dark:shadow-none">
-              <Clock className="w-5 h-5" />
-            </div>
+            <AppLogo className="w-9 h-9 shadow-md" />
             <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white">
               Expiry<span className="text-indigo-600 dark:text-indigo-400">Reminder</span>
             </span>

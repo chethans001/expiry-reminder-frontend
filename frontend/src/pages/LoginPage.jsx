@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Clock, Lock, Mail, ArrowRight, AlertCircle, CheckCircle } from 'lucide-react';
+import { Lock, Mail, ArrowRight, AlertCircle, CheckCircle } from 'lucide-react';
+import AppLogo from '../components/common/AppLogo';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -43,15 +44,25 @@ export default function LoginPage() {
     }
   };
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-900 px-4 pt-safe">
+        <AppLogo className="w-14 h-14 shadow-lg animate-pulse" rounded="rounded-2xl" />
+        <div className="text-center">
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Expiry Reminder</p>
+          <p className="text-xs text-slate-400 mt-0.5">Checking your session...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50/60 via-slate-50 to-purple-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40">
+    <div className="min-h-screen flex items-center justify-center p-4 pt-safe bg-gradient-to-br from-indigo-50/60 via-slate-50 to-purple-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40">
       <div className="w-full max-w-md">
         {/* Brand header */}
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 text-white flex items-center justify-center shadow-md shadow-indigo-200 dark:shadow-none group-hover:scale-105 transition">
-              <Clock className="w-5 h-5" />
-            </div>
+            <AppLogo className="w-10 h-10 shadow-md group-hover:scale-105 transition" rounded="rounded-2xl" />
             <span className="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white">
               Expiry<span className="text-indigo-600 dark:text-indigo-400">Reminder</span>
             </span>

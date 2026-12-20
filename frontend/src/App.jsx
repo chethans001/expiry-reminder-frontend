@@ -10,7 +10,7 @@ import Navbar from './components/common/Navbar';
 import Sidebar from './components/common/Sidebar';
 import BottomNav from './components/common/BottomNav';
 import QuickAddModal from './components/common/QuickAddModal';
-import { Clock } from 'lucide-react';
+import AppLogo from './components/common/AppLogo';
 
 // Pages
 import LandingPage from './pages/LandingPage';
@@ -61,11 +61,9 @@ function AppLayout() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-900 px-4">
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25 animate-pulse">
-          <Clock className="w-7 h-7" />
-        </div>
+        <AppLogo className="w-14 h-14 shadow-lg animate-pulse" rounded="rounded-2xl" />
         <div className="text-center">
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">ExpiryReminder</p>
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Expiry Reminder</p>
           <p className="text-xs text-slate-400 mt-0.5">Loading your items...</p>
         </div>
       </div>

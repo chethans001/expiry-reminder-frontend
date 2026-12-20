@@ -103,17 +103,23 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
     const validExts = ['jpg', 'jpeg', 'png', 'webp'];
     if (!ALLOWED_IMAGE_TYPES.includes(file.type) && !validExts.includes(ext)) {
       setError('Please select a valid image file (JPG, JPEG, PNG, or WEBP).');
+      e.target.value = '';
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
       setError('Image file size must be under 5 MB.');
+      e.target.value = '';
       return;
     }
 
     setError('');
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+    }
     setImageFile(file);
     setImagePreview(URL.createObjectURL(file));
+    e.target.value = '';
   };
 
   const handleSubmit = async (e) => {
@@ -176,6 +182,42 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
             />
+          </div>
+        </div>
+
+        {/* Product Image (Optional) */}
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+            Product Image (Optional)
+          </label>
+          <div className="flex items-center gap-3">
+            <label className="flex-1 cursor-pointer px-3.5 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-400 bg-slate-50/70 dark:bg-slate-900/50 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2 transition">
+              <Upload className="w-4 h-4 text-indigo-500 shrink-0" />
+              <span className="truncate">{imageFile ? imageFile.name : 'Choose from Gallery (JPG, PNG, WEBP)'}</span>
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={handleImageChange}
+                className="hidden"
+              />
+            </label>
+            {imagePreview && (
+              <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">
+                <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (imagePreview) URL.revokeObjectURL(imagePreview);
+                    setImageFile(null);
+                    setImagePreview('');
+                  }}
+                  aria-label="Remove image"
+                  className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/60 text-white hover:bg-black/80"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -249,40 +291,6 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
               onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
             />
-          </div>
-        </div>
-
-        {/* Product Image (Optional) */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-            Product Image (Optional)
-          </label>
-          <div className="flex items-center gap-3">
-            <label className="flex-1 cursor-pointer px-3.5 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-400 bg-slate-50/70 dark:bg-slate-900/50 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2 transition">
-              <Upload className="w-4 h-4 text-slate-400 shrink-0" />
-              <span className="truncate">{imageFile ? imageFile.name : 'Upload JPG, PNG, WEBP'}</span>
-              <input
-                type="file"
-                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                onChange={handleImageChange}
-                className="hidden"
-              />
-            </label>
-            {imagePreview && (
-              <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">
-                <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setImageFile(null);
-                    setImagePreview('');
-                  }}
-                  className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/60 text-white hover:bg-black/80"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            )}
           </div>
         </div>
 

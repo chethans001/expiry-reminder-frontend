@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Clock, Lock, Mail, User, ArrowRight, AlertCircle, CheckCircle } from 'lucide-react';
+import { Lock, Mail, User, ArrowRight, AlertCircle, CheckCircle } from 'lucide-react';
+import AppLogo from '../components/common/AppLogo';
 
 export default function RegisterPage() {
   const [name, setName] = useState('');
@@ -50,13 +51,11 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50/60 via-slate-50 to-purple-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40">
+    <div className="min-h-screen flex items-center justify-center p-4 pt-safe bg-gradient-to-br from-indigo-50/60 via-slate-50 to-purple-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 text-white flex items-center justify-center shadow-md shadow-indigo-200 dark:shadow-none group-hover:scale-105 transition">
-              <Clock className="w-5 h-5" />
-            </div>
+            <AppLogo className="w-10 h-10 shadow-md group-hover:scale-105 transition" rounded="rounded-2xl" />
             <span className="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white">
               Expiry<span className="text-indigo-600 dark:text-indigo-400">Reminder</span>
             </span>

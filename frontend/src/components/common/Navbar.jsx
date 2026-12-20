@@ -15,9 +15,9 @@ import {
   User,
   Settings,
   Sparkles,
-  Clock,
   ChevronDown
 } from 'lucide-react';
+import AppLogo from './AppLogo';
 
 export default function Navbar({ onToggleSidebar, onOpenQuickAdd }) {
   const { user, logout } = useAuth();
@@ -49,9 +49,7 @@ export default function Navbar({ onToggleSidebar, onOpenQuickAdd }) {
           </button>
 
           <Link to="/dashboard" className="flex items-center gap-2 group min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 text-white flex items-center justify-center shadow-md shadow-indigo-200 dark:shadow-none group-hover:scale-105 transition shrink-0">
-              <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
-            </div>
+            <AppLogo className="w-8 h-8 sm:w-9 sm:h-9 shadow-md group-hover:scale-105 transition" />
             <div className="truncate">
               <span className="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white">
                 Expiry<span className="text-indigo-600 dark:text-indigo-400">Reminder</span>

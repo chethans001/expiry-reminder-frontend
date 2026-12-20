@@ -10,6 +10,11 @@
     overscroll-behavior-y: contain;
   }
 
+  html.android-native,
+  html.android-native body {
+    touch-action: pan-x pan-y;
+  }
+
   body {
     @apply font-sans antialiased text-slate-800 bg-slate-50 transition-colors duration-200;
   }

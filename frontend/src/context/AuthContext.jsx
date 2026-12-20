@@ -97,7 +97,8 @@ export function AuthProvider({ children }) {
                 await syncSessionWithBackend(session);
               } catch (syncErr) {
                 console.warn('Initial backend session sync failed:', syncErr.message);
-                if (isMounted) {
+                const status = syncErr?.response?.status;
+                if (isMounted && (status === 401 || status === 403 || !isValidJwtFormat(existingToken))) {
                   localStorage.removeItem('expiry_token');
                   localStorage.removeItem('expiry_user');
                   setToken(null);
@@ -117,7 +118,8 @@ export function AuthProvider({ children }) {
                     await syncSessionWithBackend(session);
                   } catch (syncErr) {
                     console.warn('Backend session re-sync failed:', syncErr.message);
-                    if (isMounted) {
+                    const status = syncErr?.response?.status;
+                    if (isMounted && (status === 401 || status === 403)) {
                       localStorage.removeItem('expiry_token');
                       localStorage.removeItem('expiry_user');
                       setToken(null);
@@ -128,11 +130,30 @@ export function AuthProvider({ children }) {
               }
             }
           } else if (isMounted) {
-            // No active Supabase session -> ensure logged-out state
-            localStorage.removeItem('expiry_token');
-            localStorage.removeItem('expiry_user');
-            setToken(null);
-            setUser(null);
+            // Fallback: if a valid backend JWT exists in localStorage, validate it before clearing
+            const existingToken = localStorage.getItem('expiry_token');
+            if (isValidJwtFormat(existingToken)) {
+              try {
+                const res = await authService.getProfile();
+                if (isMounted && res?.success && res?.user) {
+                  setToken(existingToken);
+                  setUser(res.user);
+                  localStorage.setItem('expiry_user', JSON.stringify(res.user));
+                }
+              } catch (err) {
+                if (err.response?.status === 401 && isMounted) {
+                  localStorage.removeItem('expiry_token');
+                  localStorage.removeItem('expiry_user');
+                  setToken(null);
+                  setUser(null);
+                }
+              }
+            } else {
+              localStorage.removeItem('expiry_token');
+              localStorage.removeItem('expiry_user');
+              setToken(null);
+              setUser(null);
+            }
           }
         }
       } finally {
