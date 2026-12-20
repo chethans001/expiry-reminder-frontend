@@ -48,8 +48,8 @@ export default function Navbar({ onToggleSidebar, onOpenQuickAdd }) {
             <Menu className="w-5 h-5" />
           </button>
 
-          <Link to="/dashboard" className="flex items-center gap-2 group min-w-0">
-            <AppLogo className="w-8 h-8 sm:w-9 sm:h-9 shadow-md group-hover:scale-105 transition" />
+          <Link to="/dashboard" className="flex items-center gap-2.5 group min-w-0">
+            <AppLogo className="w-10 h-10 sm:w-11 sm:h-11 shadow-md group-hover:scale-105 transition" />
             <div className="truncate">
               <span className="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white">
                 Expiry<span className="text-indigo-600 dark:text-indigo-400">Reminder</span>

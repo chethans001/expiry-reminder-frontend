@@ -15,29 +15,35 @@ import {
 export default function LandingPage() {
   const { isAuthenticated, loading: authLoading } = useAuth();
   const isNative = Capacitor.isNativePlatform();
+  const hasSavedToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('expiry_token'));
 
-  if (isNative) {
-    if (authLoading) {
-      return (
-        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-900 px-4 pt-safe">
-          <AppLogo className="w-14 h-14 shadow-lg animate-pulse" rounded="rounded-2xl" />
-          <div className="text-center">
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Expiry Reminder</p>
-            <p className="text-xs text-slate-400 mt-0.5">Restoring your session...</p>
-          </div>
+  if (authLoading && (isNative || hasSavedToken)) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-900 px-4 pt-safe">
+        <AppLogo className="w-16 h-16 shadow-lg animate-pulse" rounded="rounded-2xl" />
+        <div className="text-center">
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Expiry Reminder</p>
+          <p className="text-xs text-slate-400 mt-0.5">Restoring your session...</p>
         </div>
-      );
-    }
-    return <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />;
+      </div>
+    );
+  }
+
+  if (!authLoading && isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  if (isNative && !authLoading && !isAuthenticated) {
+    return <Navigate to="/login" replace />;
   }
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 selection:bg-indigo-500 selection:text-white">
       {/* Header Navigation */}
       <header className="sticky top-0 z-40 glass-panel border-b border-slate-200/60 dark:border-slate-800 pt-safe">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <AppLogo className="w-9 h-9 shadow-md" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <AppLogo className="w-11 h-11 sm:w-12 sm:h-12 shadow-md" />
             <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white">
               Expiry<span className="text-indigo-600 dark:text-indigo-400">Reminder</span>
             </span>

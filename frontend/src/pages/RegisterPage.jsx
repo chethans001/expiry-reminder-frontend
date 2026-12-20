@@ -54,8 +54,8 @@ export default function RegisterPage() {
     <div className="min-h-screen flex items-center justify-center p-4 pt-safe bg-gradient-to-br from-indigo-50/60 via-slate-50 to-purple-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2.5 group">
-            <AppLogo className="w-10 h-10 shadow-md group-hover:scale-105 transition" rounded="rounded-2xl" />
+          <Link to="/" className="inline-flex items-center gap-3 group">
+            <AppLogo className="w-14 h-14 sm:w-16 sm:h-16 shadow-md group-hover:scale-105 transition" rounded="rounded-2xl" />
             <span className="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white">
               Expiry<span className="text-indigo-600 dark:text-indigo-400">Reminder</span>
             </span>

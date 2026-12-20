@@ -61,8 +61,8 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         {/* Brand header */}
         <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2.5 group">
-            <AppLogo className="w-10 h-10 shadow-md group-hover:scale-105 transition" rounded="rounded-2xl" />
+          <Link to="/" className="inline-flex items-center gap-3 group">
+            <AppLogo className="w-14 h-14 sm:w-16 sm:h-16 shadow-md group-hover:scale-105 transition" rounded="rounded-2xl" />
             <span className="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white">
               Expiry<span className="text-indigo-600 dark:text-indigo-400">Reminder</span>
             </span>

@@ -4,14 +4,13 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
-import android.view.ViewTreeObserver;
+import android.view.ViewGroup;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.core.view.WindowCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    private boolean keepSplashOnScreen = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,21 +28,19 @@ public class MainActivity extends BridgeActivity {
             settings.setDisplayZoomControls(false);
         }
 
-        // Keep the branded splash screen visible for ~2 seconds on launch
-        new Handler(Looper.getMainLooper()).postDelayed(() -> keepSplashOnScreen = false, 2000);
-
-        final View content = findViewById(android.R.id.content);
+        // Display branded deep-navy splash overlay (Option 2 logo + "Expiry Reminder") across Android 8-15
+        final ViewGroup content = findViewById(android.R.id.content);
         if (content != null) {
-            content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-                @Override
-                public boolean onPreDraw() {
-                    if (keepSplashOnScreen) {
-                        return false;
-                    }
-                    content.getViewTreeObserver().removeOnPreDrawListener(this);
-                    return true;
-                }
-            });
+            final View splashOverlay = getLayoutInflater().inflate(R.layout.splash_overlay, content, false);
+            content.addView(splashOverlay);
+
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                splashOverlay.animate()
+                    .alpha(0f)
+                    .setDuration(250)
+                    .withEndAction(() -> content.removeView(splashOverlay))
+                    .start();
+            }, 2000);
         }
     }
 }
