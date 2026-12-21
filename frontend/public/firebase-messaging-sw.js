@@ -40,7 +40,9 @@ importScripts('https://www.gstatic.com/firebasejs/13.5.0/firebase-messaging-comp
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = '/notifications';
+  const nData = event.notification?.data || {};
+  const productId = nData?.productId || nData?.FCM_MSG?.data?.productId;
+  const targetUrl = productId ? `/items/${encodeURIComponent(String(productId))}` : '/notifications';
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {

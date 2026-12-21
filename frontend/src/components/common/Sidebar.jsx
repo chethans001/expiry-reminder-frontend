@@ -51,21 +51,24 @@ export default function Sidebar({ isOpen, onClose }) {
 
       {/* Sidebar Panel */}
       <aside
-        className={`fixed lg:sticky top-0 lg:top-16 left-0 z-40 h-screen lg:h-[calc(100vh-4rem)] w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-transform duration-200 ease-in-out ${
+        className={`fixed lg:sticky top-0 lg:top-16 left-0 z-40 h-[100dvh] lg:h-[calc(100vh-4rem)] w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-transform duration-200 ease-in-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         {/* Mobile Header */}
-        <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800 lg:hidden">
-          <span className="font-bold text-slate-800 dark:text-white text-base">
-            Expiry Reminder
-          </span>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-          >
-            <X className="w-5 h-5" />
-          </button>
+        <div className="pt-safe drawer-safe-top border-b border-slate-100 dark:border-slate-800 lg:hidden">
+          <div className="flex items-center justify-between p-4">
+            <span className="font-bold text-slate-800 dark:text-white text-base">
+              Expiry Reminder
+            </span>
+            <button
+              onClick={onClose}
+              aria-label="Close menu"
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Navigation Links */}
@@ -105,7 +108,7 @@ export default function Sidebar({ isOpen, onClose }) {
         </div>
 
         {/* Bottom Card / Personal Household Status */}
-        <div className="p-3 border-t border-slate-100 dark:border-slate-800">
+        <div className="p-3 pb-safe border-t border-slate-100 dark:border-slate-800">
           <div className="p-3 rounded-2xl bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-indigo-100 dark:border-indigo-900/40">
             <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-xs mb-1">
               <ShieldCheck className="w-4 h-4" />

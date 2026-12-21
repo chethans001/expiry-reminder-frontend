@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../context/NotificationContext';
 import { notificationService } from '../services/notificationService';
 import EmptyState from '../components/common/EmptyState';
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 
 export default function NotificationsPage() {
+  const navigate = useNavigate();
   const {
     notifications,
     unreadCount,
@@ -157,7 +159,15 @@ export default function NotificationsPage() {
                   : 'bg-slate-50/60 dark:bg-slate-850 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-800 opacity-80'
               }`}
             >
-              <div className="flex items-start gap-3 min-w-0">
+              <div
+                onClick={() => {
+                  if (n.productId) {
+                    if (!n.isRead) markAsRead(n.id);
+                    navigate(`/items/${n.productId}`);
+                  }
+                }}
+                className={`flex items-start gap-3 min-w-0 flex-1 ${n.productId ? 'cursor-pointer' : ''}`}
+              >
                 <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0 mt-0.5">
                   {getNotifIcon(n.type)}
                 </div>

@@ -169,10 +169,19 @@ async function registerWebPushTokenInternal({ requestPermission = true } = {}) {
           window.dispatchEvent(new CustomEvent('pushNotificationReceived', { detail: payload }));
           if (Notification.permission === 'granted' && payload?.notification?.title) {
             try {
-              new Notification(payload.notification.title, {
+              const notif = new Notification(payload.notification.title, {
                 body: payload.notification.body || '',
-                icon: '/favicon.svg'
+                icon: '/favicon.svg',
+                data: payload?.data || {}
               });
+              notif.onclick = () => {
+                window.focus();
+                window.dispatchEvent(
+                  new CustomEvent('pushNotificationActionPerformed', {
+                    detail: { data: payload?.data || {} }
+                  })
+                );
+              };
             } catch {
               // ignore if Notification constructor is blocked in current context
             }

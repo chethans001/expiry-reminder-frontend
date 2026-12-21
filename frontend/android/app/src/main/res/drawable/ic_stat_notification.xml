@@ -4,12 +4,12 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Option 2 inspired monochrome white calendar with date squares (evenOdd cutouts) -->
+    <!-- Clean monochrome white calendar with symmetric top rings and date cutouts -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M6.5,2C7.33,2 8,2.67 8,3.5V4.5H14V3.5C14,2.67 14.67,2 15.5,2C16.33,2 17,2.67 17,3.5V4.5H18.5C19.88,4.5 21,5.62 21,7V11.35C20.08,10.81 19.01,10.5 17.85,10.5C14.34,10.5 11.5,13.34 11.5,16.85C11.5,18.01 11.81,19.08 12.35,20H5.5C4.12,20 3,18.88 3,17.5V7C3,5.62 4.12,4.5 5.5,4.5H6V3.5C6,2.67 6.67,2 6.5,2ZM5.5,9.5H8V12H5.5V9.5ZM9.75,9.5H12.25V12H9.75V9.5ZM14,9.5H16.5V12H14V9.5ZM5.5,13.75H8V16.25H5.5V13.75ZM9.75,13.75H11.5V16.25H9.75V13.75Z" />
-    <!-- Option 2 overlapping white clock at bottom-right -->
+        android:pathData="M7,2C7.55,2 8,2.45 8,3V4.5H14V3C14,2.45 14.45,2 15,2C15.55,2 16,2.45 16,3V4.5H18.5C19.88,4.5 21,5.62 21,7V11.35C20.08,10.81 19.01,10.5 17.85,10.5C14.34,10.5 11.5,13.34 11.5,16.85C11.5,18.01 11.81,19.08 12.35,20H5.5C4.12,20 3,18.88 3,17.5V7C3,5.62 4.12,4.5 5.5,4.5H6V3C6,2.45 6.45,2 7,2ZM5.5,9.5H8V12H5.5V9.5ZM9.75,9.5H12.25V12H9.75V9.5ZM14,9.5H16.5V12H14V9.5ZM5.5,13.75H8V16.25H5.5V13.75ZM9.75,13.75H11.5V16.25H9.75V13.75Z" />
+    <!-- Monochrome white overlapping clock -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"

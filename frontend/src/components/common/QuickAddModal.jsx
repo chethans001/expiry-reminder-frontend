@@ -2,7 +2,13 @@ import React, { useState, useEffect } from 'react';
 import Modal from './Modal';
 import { categoryService } from '../../services/categoryService';
 import { productService } from '../../services/productService';
-import { Plus, Calendar, Tag, Sparkles, Upload, X } from 'lucide-react';
+import {
+  DEFAULT_STORAGE_LOCATIONS,
+  suggestCategoryId,
+  suggestStorageLocation,
+  mergeStorageLocations
+} from '../../utils/productSuggestions';
+import { Plus, Upload, X } from 'lucide-react';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
@@ -32,9 +38,19 @@ const WHERE_TO_STORE_OPTIONS = [
 
 export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+  const [storageOptions, setStorageOptions] = useState(DEFAULT_STORAGE_LOCATIONS);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const [categoryManual, setCategoryManual] = useState(false);
+  const [storageManual, setStorageManual] = useState(false);
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [showAddLocation, setShowAddLocation] = useState(false);
+  const [newLocationName, setNewLocationName] = useState('');
+  const [addingLocation, setAddingLocation] = useState(false);
 
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
@@ -52,6 +68,7 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
   useEffect(() => {
     if (isOpen) {
       loadCategories();
+      loadStorageLocations();
       // Set default expiry date to 7 days from now
       const defaultDate = new Date();
       defaultDate.setDate(defaultDate.getDate() + 7);
@@ -68,11 +85,110 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
         brand: '',
         isFavorite: false
       });
+      setCategoryManual(false);
+      setStorageManual(false);
+      setShowAddCategory(false);
+      setNewCategoryName('');
+      setShowAddLocation(false);
+      setNewLocationName('');
       setImageFile(null);
       setImagePreview('');
       setError('');
     }
   }, [isOpen]);
+
+  const loadStorageLocations = async () => {
+    try {
+      const res = await productService.getStorageLocations();
+      if (res?.success && Array.isArray(res.locations)) {
+        setStorageOptions(mergeStorageLocations(res.locations));
+      }
+    } catch {
+      // Keep default locations if offline
+    }
+  };
+
+  const handleNameChange = (val) => {
+    const suggestedCatId = !categoryManual ? suggestCategoryId(val, categories) : null;
+    const nextCatId = suggestedCatId || formData.categoryId;
+    const nextCatName = categories.find((c) => String(c.id) === String(nextCatId))?.name || '';
+    const suggestedLoc = !storageManual ? suggestStorageLocation(val, nextCatName, storageOptions) : null;
+
+    setFormData((prev) => ({
+      ...prev,
+      name: val,
+      ...(suggestedCatId ? { categoryId: suggestedCatId } : {}),
+      ...(suggestedLoc ? { storageLocation: suggestedLoc } : {})
+    }));
+  };
+
+  const handleAddCustomCategory = async () => {
+    const clean = newCategoryName.trim();
+    if (!clean) {
+      setError('Please enter a category name.');
+      return;
+    }
+    const duplicate = categories.find((c) => c.name?.trim().toLowerCase() === clean.toLowerCase());
+    if (duplicate) {
+      setFormData((prev) => ({ ...prev, categoryId: String(duplicate.id) }));
+      setCategoryManual(true);
+      setShowAddCategory(false);
+      setNewCategoryName('');
+      setError('');
+      return;
+    }
+
+    try {
+      setAddingCategory(true);
+      setError('');
+      const res = await categoryService.createCategory({ name: clean });
+      if (res?.success && res?.category) {
+        setCategories((prev) => [...prev, res.category]);
+        setFormData((prev) => ({ ...prev, categoryId: String(res.category.id) }));
+        setCategoryManual(true);
+        setShowAddCategory(false);
+        setNewCategoryName('');
+      }
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Could not add custom category.');
+    } finally {
+      setAddingCategory(false);
+    }
+  };
+
+  const handleAddCustomLocation = async () => {
+    const clean = newLocationName.trim();
+    if (!clean) {
+      setError('Please enter a storage location.');
+      return;
+    }
+
+    const duplicate = storageOptions.find((loc) => loc.toLowerCase() === clean.toLowerCase());
+    if (duplicate) {
+      setFormData((prev) => ({ ...prev, storageLocation: duplicate }));
+      setStorageManual(true);
+      setShowAddLocation(false);
+      setNewLocationName('');
+      setError('');
+      return;
+    }
+
+    try {
+      setAddingLocation(true);
+      setError('');
+      const res = await productService.addStorageLocation(clean);
+      const resolved = res?.location || clean;
+      setStorageOptions((prev) => mergeStorageLocations(prev, resolved));
+      setFormData((prev) => ({ ...prev, storageLocation: resolved }));
+      setStorageManual(true);
+      setShowAddLocation(false);
+      setNewLocationName('');
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Could not save custom storage location.');
+    } finally {
+      setAddingLocation(false);
+    }
+  };
 
   const loadCategories = async () => {
     try {
@@ -179,7 +295,7 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
               autoFocus
               placeholder="e.g. Milk, Face Cream, Rice..."
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={(e) => handleNameChange(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
             />
           </div>
@@ -224,14 +340,36 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
         {/* Category & Expiry Date Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-              Category *
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                Category *
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowAddCategory((v) => !v)}
+                className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Custom</span>
+              </button>
+            </div>
             <div className="relative">
               <select
                 required
                 value={formData.categoryId}
-                onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
+                onChange={(e) => {
+                  const newId = e.target.value;
+                  const catName = categories.find((c) => String(c.id) === String(newId))?.name || '';
+                  const suggestedLoc = !storageManual
+                    ? suggestStorageLocation(formData.name, catName, storageOptions)
+                    : null;
+                  setCategoryManual(true);
+                  setFormData((prev) => ({
+                    ...prev,
+                    categoryId: newId,
+                    ...(suggestedLoc ? { storageLocation: suggestedLoc } : {})
+                  }));
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm cursor-pointer"
               >
                 <option value="" disabled>
@@ -244,6 +382,25 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
                 ))}
               </select>
             </div>
+            {showAddCategory && (
+              <div className="mt-2 flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="New category..."
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomCategory}
+                  disabled={addingCategory}
+                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {addingCategory ? '...' : 'Add'}
+                </button>
+              </div>
+            )}
           </div>
 
           <div>
@@ -263,20 +420,53 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
         {/* Where to Store & Quantity */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-              Where to Store
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                Where to Store
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowAddLocation((v) => !v)}
+                className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Custom</span>
+              </button>
+            </div>
             <select
               value={formData.storageLocation}
-              onChange={(e) => setFormData({ ...formData, storageLocation: e.target.value })}
+              onChange={(e) => {
+                setStorageManual(true);
+                setFormData({ ...formData, storageLocation: e.target.value });
+              }}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm cursor-pointer"
             >
-              {WHERE_TO_STORE_OPTIONS.map((loc) => (
+              <option value="">None (Optional)</option>
+              {storageOptions.map((loc) => (
                 <option key={loc} value={loc}>
                   {loc}
                 </option>
               ))}
             </select>
+            {showAddLocation && (
+              <div className="mt-2 flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={newLocationName}
+                  onChange={(e) => setNewLocationName(e.target.value)}
+                  placeholder="New storage location..."
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomLocation}
+                  disabled={addingLocation}
+                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {addingLocation ? '...' : 'Add'}
+                </button>
+              </div>
+            )}
           </div>
 
           <div>

@@ -51,8 +51,15 @@ function AppLayout() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   useEffect(() => {
-    const handleNotificationTap = () => {
-      navigate('/notifications');
+    const handleNotificationTap = (event) => {
+      const detail = event?.detail || {};
+      const data = detail?.notification?.data || detail?.notification?.extra || detail?.data || {};
+      const productId = data?.productId;
+      if (productId && String(productId).trim()) {
+        navigate(`/items/${String(productId).trim()}`);
+      } else {
+        navigate('/notifications');
+      }
     };
     window.addEventListener('pushNotificationActionPerformed', handleNotificationTap);
     return () => {

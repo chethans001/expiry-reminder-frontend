@@ -33,6 +33,10 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+html.android-native .drawer-safe-top {
+  padding-top: max(env(safe-area-inset-top, 0px), 28px);
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

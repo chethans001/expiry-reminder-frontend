@@ -48,5 +48,15 @@ export const productService = {
   async useItem(id) {
     const res = await api.post(`/products/${id}/use`);
     return res.data;
+  },
+
+  async getStorageLocations() {
+    const res = await api.get('/products/locations');
+    return res.data;
+  },
+
+  async addStorageLocation(name) {
+    const res = await api.post('/products/locations', { name });
+    return res.data;
   }
 };
