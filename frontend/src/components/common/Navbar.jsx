@@ -54,9 +54,6 @@ export default function Navbar({ onToggleSidebar, onOpenQuickAdd }) {
               <span className="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white">
                 Expiry<span className="text-indigo-600 dark:text-indigo-400">Reminder</span>
               </span>
-              <span className="text-[10px] hidden sm:block text-slate-400 font-medium -mt-1">
-                Personal Tracker
-              </span>
             </div>
           </Link>
         </div>
