@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { memo } from 'react';
 import ExpiryBadge from '../common/ExpiryBadge';
 import CategoryIcon from './CategoryIcon';
 import { formatDisplayDate } from '../../utils/dateUtils';
 import { Heart, MapPin, Edit2, Trash2, Eye, Check } from 'lucide-react';
 
-export default function ItemRow({
+function ItemRow({
   item,
   onView,
   onEdit,
@@ -104,3 +104,5 @@ export default function ItemRow({
     </div>
   );
 }
+
+export default memo(ItemRow);

@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
+import { syncSupabaseSessionOnce } from '../services/api';
 import { supabase, getSupabaseClient } from '../services/supabase';
 
 const AuthContext = createContext();
@@ -31,6 +32,20 @@ function hasStoredSupabaseSession() {
     );
   } catch {
     return false;
+  }
+}
+
+function clearUserCaches() {
+  try {
+    localStorage.removeItem('expiry_token');
+    localStorage.removeItem('expiry_user');
+    Object.keys(localStorage).forEach((k) => {
+      if (k.startsWith('dashboard_cache_')) {
+        localStorage.removeItem(k);
+      }
+    });
+  } catch {
+    // ignore storage errors
   }
 }
 
@@ -75,68 +90,21 @@ export function AuthProvider({ children }) {
     }
   });
 
-  const syncInFlightRef = useRef(null);
-  const syncAccessTokenRef = useRef(null);
-
   const syncSessionWithBackend = async (session, fallbackName = '') => {
-    if (!session?.access_token || !session?.user) {
-      throw new Error('Authentication session is missing.');
+    const syncRes = await syncSupabaseSessionOnce(session, fallbackName);
+    if (!syncRes.success || !syncRes.token || !syncRes.user) {
+      const err = new Error(
+        syncRes.errorMessage?.startsWith('Backend account sync failed:')
+          ? syncRes.errorMessage
+          : `Backend account sync failed: ${syncRes.errorMessage || 'Please try logging in again.'}`
+      );
+      err.status = syncRes.httpStatus;
+      throw err;
     }
 
-    if (syncInFlightRef.current && syncAccessTokenRef.current === session.access_token) {
-      return syncInFlightRef.current;
-    }
-
-    const sbUser = session.user;
-    const nameFromMeta =
-      sbUser.user_metadata?.full_name ||
-      sbUser.user_metadata?.name ||
-      fallbackName ||
-      sbUser.email?.split('@')[0] ||
-      'User';
-
-    syncAccessTokenRef.current = session.access_token;
-    const syncPromise = (async () => {
-      let syncRes;
-      try {
-        syncRes = await authService.syncSupabaseUser(session.access_token, {
-          name: nameFromMeta,
-          email: sbUser.email
-        });
-      } catch (syncErr) {
-        const syncMsg =
-          syncErr?.response?.data?.message ||
-          syncErr?.message ||
-          'Unable to reach backend server to synchronize your account.';
-        const err = new Error(`Backend account sync failed: ${syncMsg}`);
-        err.status = syncErr?.response?.status;
-        throw err;
-      }
-
-      if (!syncRes?.success || !syncRes?.token || !syncRes?.user) {
-        throw new Error(
-          syncRes?.message || 'Backend account sync failed. Please try logging in again.'
-        );
-      }
-
-      const sessionToken = syncRes.token;
-      const sessionUser = syncRes.user;
-
-      setToken(sessionToken);
-      setUser(sessionUser);
-      localStorage.setItem('expiry_token', sessionToken);
-      localStorage.setItem('expiry_user', JSON.stringify(sessionUser));
-
-      return { token: sessionToken, user: sessionUser };
-    })().finally(() => {
-      if (syncInFlightRef.current === syncPromise) {
-        syncInFlightRef.current = null;
-        syncAccessTokenRef.current = null;
-      }
-    });
-
-    syncInFlightRef.current = syncPromise;
-    return syncPromise;
+    setToken(syncRes.token);
+    setUser(syncRes.user);
+    return { token: syncRes.token, user: syncRes.user };
   };
 
   // Load and verify session on initial mount + listen for Supabase auth state changes
@@ -146,21 +114,58 @@ export function AuthProvider({ children }) {
     async function initAuth() {
       try {
         if (supabase) {
-          const { data: { session } } = await supabase.auth.getSession();
+          let { data: { session }, error: sessionErr } = await supabase.auth.getSession();
+
+          // Refresh expired/near-expiry access token using Supabase refresh token (1-30+ days inactivity)
+          const expiresAtMs = session?.expires_at ? session.expires_at * 1000 : 0;
+          if (!sessionErr && session && expiresAtMs && expiresAtMs <= Date.now() + 60000) {
+            const refreshed = await supabase.auth.refreshSession().catch(() => null);
+            if (refreshed?.data?.session) {
+              session = refreshed.data.session;
+            } else if (refreshed?.error) {
+              sessionErr = refreshed.error;
+            }
+          }
+
+          if (sessionErr) {
+            const errMsg = (sessionErr.message || '').toLowerCase();
+            if (errMsg.includes('invalid') || errMsg.includes('revoked') || errMsg.includes('refresh_token')) {
+              clearUserCaches();
+              if (isMounted) {
+                setToken(null);
+                setUser(null);
+              }
+              return;
+            }
+          }
+
           if (session && isMounted) {
             const existingToken = localStorage.getItem('expiry_token');
+            const savedUserRaw = localStorage.getItem('expiry_user');
             const needsBackendSync =
               !isJwtUnexpired(existingToken) || existingToken === session.access_token;
 
             if (needsBackendSync) {
+              // If we have a valid Supabase session + saved user profile, render shell immediately while Render syncs in background
+              if (savedUserRaw) {
+                try {
+                  const parsedUser = JSON.parse(savedUserRaw);
+                  if (parsedUser?.id) {
+                    setUser(parsedUser);
+                    setToken(session.access_token);
+                    setLoading(false);
+                  }
+                } catch {
+                  // ignore parse error
+                }
+              }
               try {
                 await syncSessionWithBackend(session);
               } catch (syncErr) {
                 console.warn('Initial backend session sync failed:', syncErr.message);
                 const status = syncErr?.status ?? syncErr?.response?.status;
-                if (isMounted && (status === 401 || status === 403 || !isJwtUnexpired(existingToken))) {
-                  localStorage.removeItem('expiry_token');
-                  localStorage.removeItem('expiry_user');
+                if (isMounted && (status === 401 || status === 403)) {
+                  clearUserCaches();
                   setToken(null);
                   setUser(null);
                 }
@@ -232,8 +237,7 @@ export function AuthProvider({ children }) {
         if (event === 'SIGNED_OUT') {
           setToken(null);
           setUser(null);
-          localStorage.removeItem('expiry_token');
-          localStorage.removeItem('expiry_user');
+          clearUserCaches();
         } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
           const existingToken = localStorage.getItem('expiry_token');
           if (!isJwtUnexpired(existingToken) || existingToken === session.access_token || event === 'TOKEN_REFRESHED') {
@@ -332,8 +336,7 @@ export function AuthProvider({ children }) {
     }
     setToken(null);
     setUser(null);
-    localStorage.removeItem('expiry_token');
-    localStorage.removeItem('expiry_user');
+    clearUserCaches();
   };
 
   const updateUser = (updatedData) => {

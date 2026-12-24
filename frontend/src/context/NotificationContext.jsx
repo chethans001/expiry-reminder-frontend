@@ -27,15 +27,36 @@ export function NotificationProvider({ children }) {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      fetchNotifications();
-      // Poll notifications every 60 seconds
-      const timer = setInterval(fetchNotifications, 60000);
-      return () => clearInterval(timer);
-    } else {
+    if (!isAuthenticated) {
       setNotifications([]);
       setUnreadCount(0);
+      return undefined;
     }
+
+    fetchNotifications();
+
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchNotifications();
+      }
+    }, 60000);
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        fetchNotifications();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
   }, [isAuthenticated, fetchNotifications]);
 
   const markAsRead = async (id) => {

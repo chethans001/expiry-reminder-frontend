@@ -8,6 +8,7 @@ import {
   suggestStorageLocation,
   mergeStorageLocations
 } from '../../utils/productSuggestions';
+import { compressProductImage } from '../../utils/imageCompression';
 import { Plus, Upload, X } from 'lucide-react';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -211,7 +212,7 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
     }
   };
 
-  const handleImageChange = (e) => {
+  const handleImageChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -230,11 +231,12 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
     }
 
     setError('');
+    const processedFile = await compressProductImage(file);
     if (imagePreview) {
       URL.revokeObjectURL(imagePreview);
     }
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    setImageFile(processedFile);
+    setImagePreview(URL.createObjectURL(processedFile));
     e.target.value = '';
   };
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { motion } from 'framer-motion';
 import ExpiryBadge from '../common/ExpiryBadge';
 import CategoryIcon from './CategoryIcon';
@@ -16,7 +16,7 @@ import {
   Plus
 } from 'lucide-react';
 
-export default function ItemCard({
+function ItemCard({
   item,
   onView,
   onEdit,
@@ -77,13 +77,17 @@ export default function ItemCard({
 
       {/* Main Item Visual & Name */}
       <div className="cursor-pointer" onClick={() => onView(item)}>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3.5">
           {item.imageUrl ? (
-            <img
-              src={getAssetUrl(item.imageUrl)}
-              alt={item.name}
-              className="w-14 h-14 rounded-xl object-cover border border-slate-100 dark:border-slate-700 shrink-0"
-            />
+            <div className="w-16 h-16 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-700/80 shadow-sm shrink-0 bg-slate-50 dark:bg-slate-800/60">
+              <img
+                src={getAssetUrl(item.imageUrl)}
+                alt={item.name}
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+            </div>
           ) : (
             <div
               className="w-14 h-14 rounded-xl flex items-center justify-center shrink-0"
@@ -176,3 +180,5 @@ export default function ItemCard({
     </motion.div>
   );
 }
+
+export default memo(ItemCard);

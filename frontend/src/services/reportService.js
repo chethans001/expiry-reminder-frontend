@@ -1,8 +1,8 @@
 import api from './api';
 
 export const reportService = {
-  async getDashboardOverview() {
-    const res = await api.get('/reports/dashboard');
+  async getDashboardOverview(signal) {
+    const res = await api.get('/reports/dashboard', signal ? { signal } : undefined);
     return res.data;
   },
 

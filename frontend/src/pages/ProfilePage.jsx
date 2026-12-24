@@ -88,22 +88,24 @@ export default function ProfilePage() {
       </div>
 
       {/* User Info Overview Banner */}
-      <div className="glass-card p-6 flex items-center gap-5">
+      <div className="animate-fade-up glass-card p-6 flex items-center gap-5 relative overflow-hidden">
+        <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
         {user?.avatar ? (
           <img
             src={user.avatar}
             alt={user.name || 'User'}
-            className="w-16 h-16 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shadow-md shadow-indigo-100 dark:shadow-none shrink-0"
+            className="w-16 h-16 rounded-2xl object-cover border-2 border-indigo-100 dark:border-indigo-900 shadow-md shadow-indigo-100 dark:shadow-none shrink-0"
           />
         ) : (
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-purple-500 via-indigo-600 to-indigo-700 text-white font-extrabold text-2xl flex items-center justify-center shadow-md shadow-indigo-200 dark:shadow-none shrink-0">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-purple-500 via-indigo-600 to-indigo-700 text-white font-extrabold text-2xl flex items-center justify-center shadow-md shadow-indigo-200 dark:shadow-none ring-2 ring-indigo-100 dark:ring-indigo-900/60 shrink-0">
             {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
           </div>
         )}
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">{user?.name}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{user?.email}</p>
-          <span className="inline-block mt-2 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white truncate">{user?.name}</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{user?.email}</p>
+          <span className="inline-flex items-center gap-1.5 mt-2 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
             Active Personal Account
           </span>
         </div>

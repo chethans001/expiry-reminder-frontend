@@ -10,6 +10,7 @@ import Navbar from './components/common/Navbar';
 import Sidebar from './components/common/Sidebar';
 import BottomNav from './components/common/BottomNav';
 import AppLogo from './components/common/AppLogo';
+import ErrorBoundary from './components/common/ErrorBoundary';
 
 // Core Pages (eagerly loaded for instant first-screen & dashboard render)
 import LandingPage from './pages/LandingPage';
@@ -138,44 +139,46 @@ function AppLayout() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <NotificationProvider>
-          <BrowserRouter>
-            <Suspense fallback={<PageLoader />}>
-              <Routes>
-              {/* Public Routes */}
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-              <Route path="/reset-password" element={<ResetPasswordPage />} />
+    <ErrorBoundary>
+      <ThemeProvider>
+        <AuthProvider>
+          <NotificationProvider>
+            <BrowserRouter>
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
+                {/* Public Routes */}
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-              {/* Protected User Dashboard Routes */}
-              <Route element={<AppLayout />}>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/items" element={<MyItemsPage />} />
-                <Route path="/items/new" element={<AddEditItemPage />} />
-                <Route path="/items/edit/:id" element={<AddEditItemPage />} />
-                <Route path="/items/:id" element={<ItemDetailsPage />} />
-                <Route path="/categories" element={<CategoriesPage />} />
-                <Route path="/expiring-soon" element={<ExpiringSoonPage />} />
-                <Route path="/expired" element={<ExpiredItemsPage />} />
-                <Route path="/calendar" element={<CalendarPage />} />
-                <Route path="/notifications" element={<NotificationsPage />} />
-                <Route path="/favorites" element={<FavoritesPage />} />
-                <Route path="/trash" element={<TrashPage />} />
-                <Route path="/profile" element={<ProfilePage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-              </Route>
+                {/* Protected User Dashboard Routes */}
+                <Route element={<AppLayout />}>
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/items" element={<MyItemsPage />} />
+                  <Route path="/items/new" element={<AddEditItemPage />} />
+                  <Route path="/items/edit/:id" element={<AddEditItemPage />} />
+                  <Route path="/items/:id" element={<ItemDetailsPage />} />
+                  <Route path="/categories" element={<CategoriesPage />} />
+                  <Route path="/expiring-soon" element={<ExpiringSoonPage />} />
+                  <Route path="/expired" element={<ExpiredItemsPage />} />
+                  <Route path="/calendar" element={<CalendarPage />} />
+                  <Route path="/notifications" element={<NotificationsPage />} />
+                  <Route path="/favorites" element={<FavoritesPage />} />
+                  <Route path="/trash" element={<TrashPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                </Route>
 
-              {/* Catch-all redirect */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
-        </NotificationProvider>
-      </AuthProvider>
-    </ThemeProvider>
+                {/* Catch-all redirect */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </NotificationProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }

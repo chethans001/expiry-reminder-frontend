@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { productService } from '../services/productService';
 import { categoryService } from '../services/categoryService';
@@ -33,6 +33,8 @@ const COMMON_LOCATIONS = [
   'Pantry'
 ];
 
+const PAGE_SIZE = 30;
+
 export default function MyItemsPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -41,6 +43,10 @@ export default function MyItemsPage() {
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [totalCount, setTotalCount] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const abortControllerRef = useRef(null);
 
   // Filters state
   const [search, setSearch] = useState(queryParams.get('search') || '');
@@ -65,22 +71,51 @@ export default function MyItemsPage() {
     }
   }, []);
 
-  const loadItems = useCallback(async () => {
+  const loadItems = useCallback(async (appendOffset = 0) => {
+    const isAppend = appendOffset > 0;
+    if (!isAppend && abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    if (!isAppend) {
+      abortControllerRef.current = controller;
+    }
+
     try {
-      setLoading(true);
+      if (isAppend) setLoadingMore(true);
+      else setLoading(true);
+
       const params = {
         search: search.trim() || undefined,
         category: selectedCategory || undefined,
         location: selectedLocation !== 'All' ? selectedLocation : undefined,
         status: selectedStatus !== 'all' ? selectedStatus : undefined,
-        sort: sortBy
+        sort: sortBy,
+        limit: PAGE_SIZE,
+        offset: appendOffset
       };
-      const res = await productService.getItems(params);
-      if (res.success) setItems(res.items || []);
+      const res = await productService.getItems(params, controller.signal);
+      if (res.success && !controller.signal.aborted) {
+        const fetched = res.items || [];
+        if (isAppend) {
+          setItems((prev) => {
+            const seen = new Set(prev.map((p) => p.id));
+            return [...prev, ...fetched.filter((item) => !seen.has(item.id))];
+          });
+        } else {
+          setItems(fetched);
+        }
+        setTotalCount(res.totalCount ?? fetched.length);
+        setHasMore(Boolean(res.hasMore));
+      }
     } catch (err) {
+      if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return;
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   }, [search, selectedCategory, selectedLocation, selectedStatus, sortBy]);
 
@@ -90,13 +125,18 @@ export default function MyItemsPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadItems();
+      loadItems(0);
     }, 180);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
   }, [loadItems]);
 
   useEffect(() => {
-    const handleItemAdded = () => loadItems();
+    const handleItemAdded = () => loadItems(0);
     window.addEventListener('itemAdded', handleItemAdded);
     return () => window.removeEventListener('itemAdded', handleItemAdded);
   }, [loadItems]);
@@ -150,7 +190,7 @@ export default function MyItemsPage() {
             My Household Items
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Tracking {items.length} product(s) in your home
+            Tracking {totalCount} product(s) in your home
           </p>
         </div>
 
@@ -344,33 +384,55 @@ export default function MyItemsPage() {
           actionLabel="Add Item Now"
           onAction={() => setIsQuickAddOpen(true)}
         />
-      ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {items.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              onView={(item) => setSelectedItem(item)}
-              onEdit={(item) => navigate(`/items/edit/${item.id}`)}
-              onDelete={(item) => setItemToDelete(item)}
-              onToggleFavorite={handleToggleFavorite}
-              onUseItem={handleUseItem}
-            />
-          ))}
-        </div>
       ) : (
-        <div className="space-y-2">
-          {items.map((item) => (
-            <ItemRow
-              key={item.id}
-              item={item}
-              onView={(item) => setSelectedItem(item)}
-              onEdit={(item) => navigate(`/items/edit/${item.id}`)}
-              onDelete={(item) => setItemToDelete(item)}
-              onToggleFavorite={handleToggleFavorite}
-              onUseItem={handleUseItem}
-            />
-          ))}
+        <div className="space-y-4">
+          {viewMode === 'grid' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {items.map((item) => (
+                <ItemCard
+                  key={item.id}
+                  item={item}
+                  onView={(item) => setSelectedItem(item)}
+                  onEdit={(item) => navigate(`/items/edit/${item.id}`)}
+                  onDelete={(item) => setItemToDelete(item)}
+                  onToggleFavorite={handleToggleFavorite}
+                  onUseItem={handleUseItem}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {items.map((item) => (
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  onView={(item) => setSelectedItem(item)}
+                  onEdit={(item) => navigate(`/items/edit/${item.id}`)}
+                  onDelete={(item) => setItemToDelete(item)}
+                  onToggleFavorite={handleToggleFavorite}
+                  onUseItem={handleUseItem}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Pagination Footer */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Showing {items.length} of {totalCount} items
+            </p>
+            {hasMore && (
+              <button
+                type="button"
+                onClick={() => loadItems(items.length)}
+                disabled={loadingMore}
+                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-2 disabled:opacity-50"
+              >
+                {loadingMore && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                <span>{loadingMore ? 'Loading more...' : 'Load More'}</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -381,14 +443,14 @@ export default function MyItemsPage() {
         onClose={() => setSelectedItem(null)}
         onEdit={(item) => navigate(`/items/edit/${item.id}`)}
         onDelete={(item) => setItemToDelete(item)}
-        onItemUpdated={loadItems}
+        onItemUpdated={() => loadItems(0)}
       />
 
       {/* Quick Add Modal */}
       <QuickAddModal
         isOpen={isQuickAddOpen}
         onClose={() => setIsQuickAddOpen(false)}
-        onItemAdded={loadItems}
+        onItemAdded={() => loadItems(0)}
       />
 
       {/* Confirm Move to Trash Dialog */}

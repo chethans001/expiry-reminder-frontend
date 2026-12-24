@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { reportService } from '../services/reportService';
 import { productService } from '../services/productService';
@@ -25,42 +25,97 @@ import {
   RefreshCw
 } from 'lucide-react';
 
+function readDashboardCache(userId) {
+  if (!userId) return null;
+  try {
+    const raw = localStorage.getItem(`dashboard_cache_${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.data ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState(null);
+  const cachedEntry = readDashboardCache(user?.id);
+  const [loading, setLoading] = useState(!cachedEntry?.data);
+  const [revalidating, setRevalidating] = useState(false);
+  const [isShowingCached, setIsShowingCached] = useState(Boolean(cachedEntry?.data));
+  const [connectionStatus, setConnectionStatus] = useState('ready');
+  const [data, setData] = useState(() => cachedEntry?.data || null);
   const [selectedItem, setSelectedItem] = useState(null);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const abortControllerRef = useRef(null);
+  const hasDataRef = useRef(Boolean(cachedEntry?.data));
 
   const fetchDashboardData = useCallback(async () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
-      setLoading(true);
-      const res = await reportService.getDashboardOverview();
-      if (res.success) {
+      setRevalidating(true);
+      if (!hasDataRef.current) {
+        setLoading(true);
+      }
+      const res = await reportService.getDashboardOverview(controller.signal);
+      if (res?.success && !controller.signal.aborted) {
+        hasDataRef.current = true;
         setData(res);
+        setIsShowingCached(false);
+        setConnectionStatus('ready');
+        if (user?.id) {
+          try {
+            localStorage.setItem(
+              `dashboard_cache_${user.id}`,
+              JSON.stringify({ data: res, cachedAt: Date.now() })
+            );
+          } catch {
+            // ignore storage quota errors
+          }
+        }
       }
     } catch (err) {
+      if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') {
+        return;
+      }
       console.error('Error loading dashboard overview:', err);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setRevalidating(false);
+      }
     }
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     fetchDashboardData();
 
-    // Auto-refresh dashboard counts when items are added from BottomNav, Navbar, or other modals
     const handleItemAdded = () => {
       fetchDashboardData();
     };
+    const handleConnectionStatus = (e) => {
+      if (e?.detail?.status) {
+        setConnectionStatus(e.detail.status);
+      }
+    };
     window.addEventListener('itemAdded', handleItemAdded);
+    window.addEventListener('apiConnectionStatus', handleConnectionStatus);
 
     return () => {
       window.removeEventListener('itemAdded', handleItemAdded);
+      window.removeEventListener('apiConnectionStatus', handleConnectionStatus);
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
     };
   }, [fetchDashboardData]);
 
@@ -111,6 +166,21 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-200">
+      {(connectionStatus === 'waking' || connectionStatus === 'offline' || (isShowingCached && revalidating)) && (
+        <div className="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 text-xs text-indigo-700 dark:text-indigo-300 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+            <span>
+              {connectionStatus === 'offline'
+                ? 'Offline — showing last saved snapshot.'
+                : connectionStatus === 'waking'
+                  ? 'Waking up backend server — showing last saved snapshot...'
+                  : 'Syncing latest dashboard data...'}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* 1. Welcome Message & Today's Overview */}
       <TodayOverview
         user={user}

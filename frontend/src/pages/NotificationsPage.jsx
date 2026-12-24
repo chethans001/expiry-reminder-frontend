@@ -172,20 +172,30 @@ export default function NotificationsPage() {
                   {getNotifIcon(n.type)}
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                       {n.title}
                     </h3>
                     {!n.isRead && (
-                      <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0" />
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300">
+                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
+                        New
+                      </span>
                     )}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
                     {n.message}
                   </p>
-                  <span className="text-[10px] text-slate-400 mt-2 block">
-                    {new Date(n.createdAt).toLocaleString()}
-                  </span>
+                  <div className="flex items-center justify-between gap-2 mt-2.5">
+                    <span className="text-[10px] text-slate-400">
+                      {new Date(n.createdAt).toLocaleString()}
+                    </span>
+                    {n.productId && (
+                      <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                        View product &rarr;
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 

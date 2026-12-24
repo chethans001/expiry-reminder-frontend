@@ -56,10 +56,12 @@ export default function StatCard({
       whileHover={{ y: -3, transition: { duration: 0.2 } }}
       whileTap={{ scale: 0.98 }}
       onClick={onClick}
-      className={`glass-card p-4 sm:p-5 relative overflow-hidden cursor-pointer select-none border transition-all ${scheme.border} ${
-        active ? `ring-2 ${scheme.ring}` : ''
+      className={`glass-card p-4 sm:p-5 relative overflow-hidden cursor-pointer select-none border transition-all group ${scheme.border} ${
+        active ? `ring-2 ${scheme.ring} shadow-md` : ''
       } ${className}`}
     >
+      {/* Subtle top accent bar */}
+      <div className={`absolute top-0 inset-x-0 h-1 ${scheme.bg} opacity-80`} />
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 truncate">

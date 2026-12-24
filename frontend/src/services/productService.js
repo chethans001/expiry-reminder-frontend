@@ -1,8 +1,8 @@
 import api from './api';
 
 export const productService = {
-  async getItems(params = {}) {
-    const res = await api.get('/products', { params });
+  async getItems(params = {}, signal) {
+    const res = await api.get('/products', { params, ...(signal ? { signal } : {}) });
     return res.data;
   },
 

@@ -8,7 +8,7 @@ export default function TodayOverview({ user, stats, onQuickAdd }) {
   const userName = user?.name ? user.name.split(' ')[0] : 'there';
 
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white p-5 sm:p-8 shadow-xl shadow-indigo-200/70 dark:shadow-none">
+    <div className="animate-fade-up relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 text-white p-5 sm:p-8 shadow-xl shadow-indigo-200/70 dark:shadow-none ring-1 ring-white/15">
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] sm:text-xs font-semibold tracking-wide text-blue-50 mb-3">

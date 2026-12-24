@@ -240,16 +240,20 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-3xl mx-auto space-y-6 animate-fade-up">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-          <Settings className="w-6 h-6 text-indigo-500" />
-          <span>Settings & Reminder Preferences</span>
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-          Configure how and when you receive expiry notifications
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
+            <span className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+              <Settings className="w-5 h-5" />
+            </span>
+            <span>Settings &amp; Reminder Preferences</span>
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+            Configure how and when you receive expiry notifications across devices
+          </p>
+        </div>
       </div>
 
       {message && (

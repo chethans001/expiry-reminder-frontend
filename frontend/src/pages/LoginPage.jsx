@@ -64,7 +64,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 pt-safe bg-gradient-to-br from-indigo-50/60 via-slate-50 to-purple-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40">
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-md animate-fade-up">
         {/* Brand header */}
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-3 group">
@@ -82,7 +82,7 @@ export default function LoginPage() {
         </div>
 
         {/* Login form card */}
-        <div className="glass-card p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-xl">
+        <div className="glass-card p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-indigo-500/5">
           {infoMessage && (
             <div className="mb-4 p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 text-xs text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
               <CheckCircle className="w-4 h-4 shrink-0" />

@@ -105,12 +105,18 @@ export function getAssetUrl(path) {
 
 const api = axios.create({
   baseURL: getBaseApiUrl(),
-  // 60-second timeout to accommodate Render free-tier cold starts (spins down after 15 min idle)
-  timeout: 60000,
+  // 25-second timeout per attempt; safe GET requests retry with backoff for Render cold starts
+  timeout: 25000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+function emitApiStatus(status, message = '') {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('apiConnectionStatus', { detail: { status, message } }));
+  }
+}
 
 // Intercept request to dynamically resolve latest base URL and add JWT authorization token
 api.interceptors.request.use(
@@ -127,25 +133,36 @@ api.interceptors.request.use(
 );
 
 let activeSyncPromise = null;
+let activeSyncToken = null;
 
-async function tryRefreshBackendJwtFromSupabase() {
-  if (!supabase) return null;
-  if (activeSyncPromise) return activeSyncPromise;
+/**
+ * Coordinates a single in-flight POST /api/auth/supabase-sync call for a given Supabase access token
+ * so AuthContext and the 401 response interceptor never send duplicate sync requests.
+ */
+export async function syncSupabaseSessionOnce(session, fallbackName = '') {
+  if (!session?.access_token || !session?.user) {
+    return {
+      success: false,
+      httpStatus: undefined,
+      errorMessage: 'Authentication session is missing.'
+    };
+  }
 
-  activeSyncPromise = (async () => {
+  if (activeSyncPromise && activeSyncToken === session.access_token) {
+    return activeSyncPromise;
+  }
+
+  const sbUser = session.user;
+  const displayName =
+    sbUser?.user_metadata?.full_name ||
+    sbUser?.user_metadata?.name ||
+    fallbackName ||
+    sbUser?.email?.split('@')[0] ||
+    'User';
+
+  activeSyncToken = session.access_token;
+  const syncPromise = (async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) {
-        return { status: 'no_session' };
-      }
-
-      const sbUser = session.user;
-      const displayName =
-        sbUser?.user_metadata?.full_name ||
-        sbUser?.user_metadata?.name ||
-        sbUser?.email?.split('@')[0] ||
-        'User';
-
       const res = await axios.post(
         `${getBaseApiUrl()}/auth/supabase-sync`,
         {
@@ -158,35 +175,114 @@ async function tryRefreshBackendJwtFromSupabase() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${session.access_token}`
           },
-          timeout: 60000
+          timeout: 25000
         }
       );
 
-      if (res.data?.success && res.data?.token) {
+      if (res.data?.success && res.data?.token && res.data?.user) {
         localStorage.setItem('expiry_token', res.data.token);
-        if (res.data.user) {
-          localStorage.setItem('expiry_user', JSON.stringify(res.data.user));
-        }
-        return { status: 'synced', token: res.data.token };
+        localStorage.setItem('expiry_user', JSON.stringify(res.data.user));
+        return {
+          success: true,
+          token: res.data.token,
+          user: res.data.user,
+          httpStatus: res.status
+        };
       }
-      return { status: 'failed' };
+
+      return {
+        success: false,
+        httpStatus: res.status,
+        errorMessage: res.data?.message || 'Backend account sync failed. Please try logging in again.'
+      };
     } catch (err) {
-      if (err.response?.status === 401) {
-        return { status: 'invalid_session' };
-      }
-      return { status: 'backend_error' };
+      return {
+        success: false,
+        httpStatus: err.response?.status,
+        errorMessage:
+          err?.response?.data?.message ||
+          err?.message ||
+          'Unable to reach backend server to synchronize your account.'
+      };
     } finally {
-      activeSyncPromise = null;
+      if (activeSyncPromise === syncPromise) {
+        activeSyncPromise = null;
+        activeSyncToken = null;
+      }
     }
   })();
 
-  return activeSyncPromise;
+  activeSyncPromise = syncPromise;
+  return syncPromise;
 }
 
-// Intercept response to handle token expiration and surface actionable Vercel/Render connection errors
+async function tryRefreshBackendJwtFromSupabase() {
+  if (!supabase) return null;
+
+  try {
+    let { data: { session } } = await supabase.auth.getSession();
+    const expiresAtMs = session?.expires_at ? session.expires_at * 1000 : 0;
+    if (session && expiresAtMs && expiresAtMs <= Date.now() + 60000) {
+      const refreshed = await supabase.auth.refreshSession().catch(() => null);
+      if (refreshed?.data?.session) {
+        session = refreshed.data.session;
+      }
+    }
+    if (!session?.access_token) {
+      return { status: 'no_session' };
+    }
+
+    const syncRes = await syncSupabaseSessionOnce(session);
+    if (syncRes.success && syncRes.token) {
+      return { status: 'synced', token: syncRes.token };
+    }
+    if (syncRes.httpStatus === 401 || syncRes.httpStatus === 403) {
+      return { status: 'invalid_session' };
+    }
+    return { status: 'backend_error' };
+  } catch {
+    return { status: 'backend_error' };
+  }
+}
+
+// Intercept response to handle token expiration, safe GET retries, and Render cold-start status
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    emitApiStatus('ready');
+    return response;
+  },
   async (error) => {
+    if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+      return Promise.reject(error);
+    }
+
+    const originalRequest = error.config || {};
+    const method = (originalRequest.method || 'get').toLowerCase();
+    const status = error.response?.status;
+    const isTransient =
+      !error.response ||
+      error.code === 'ECONNABORTED' ||
+      status === 502 ||
+      status === 503 ||
+      status === 504;
+
+    // Retry only safe, idempotent GET requests (never POST/PUT/PATCH/DELETE)
+    if (method === 'get' && isTransient && (originalRequest._getRetryCount || 0) < 2) {
+      const retryCount = (originalRequest._getRetryCount || 0) + 1;
+      originalRequest._getRetryCount = retryCount;
+      emitApiStatus(
+        typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'waking',
+        'Waking up server...'
+      );
+      const delayMs = 1500 * Math.pow(2, retryCount - 1);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      return api(originalRequest);
+    }
+
+    if (!error.response && typeof navigator !== 'undefined' && !navigator.onLine) {
+      emitApiStatus('offline', 'You appear to be offline.');
+    }
+
     if (error.response && error.response.status === 405) {
       const msg = 'Render Backend URL is not connected. In your Vercel Project Settings, add VITE_API_URL set to your Render backend URL (e.g. https://your-backend.onrender.com) and Redeploy, or click Configure Backend.';
       error.message = msg;

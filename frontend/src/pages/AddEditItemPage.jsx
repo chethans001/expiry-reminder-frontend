@@ -9,6 +9,7 @@ import {
   suggestStorageLocation,
   mergeStorageLocations
 } from '../utils/productSuggestions';
+import { compressProductImage } from '../utils/imageCompression';
 import ExpiryBadge from '../components/common/ExpiryBadge';
 import { getAssetUrl } from '../services/api';
 import confetti from 'canvas-confetti';
@@ -253,7 +254,7 @@ export default function AddEditItemPage() {
     }
   };
 
-  const handleImageChange = (e) => {
+  const handleImageChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -270,8 +271,9 @@ export default function AddEditItemPage() {
     }
 
     setError('');
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    const processedFile = await compressProductImage(file);
+    setImageFile(processedFile);
+    setImagePreview(URL.createObjectURL(processedFile));
     setRemoveImage(false);
   };
 

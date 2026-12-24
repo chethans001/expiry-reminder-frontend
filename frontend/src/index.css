@@ -67,3 +67,32 @@ html.android-native .drawer-safe-top {
 .glass-card:hover {
   @apply shadow-soft-hover -translate-y-0.5 border-indigo-200 dark:border-indigo-800/60;
 }
+
+@keyframes fadeUpIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUpIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pressable {
+  @apply transition-transform duration-150 active:scale-[0.97];
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
+  }
+  .pressable,
+  .glass-card {
+    transition: none;
+  }
+}
