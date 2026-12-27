@@ -4,25 +4,25 @@
     android:height="24dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
-    <!-- Option 2 signature crescent arc (monochrome white) -->
+    <!-- Bold Option 2 crescent arc scaled for 24dp status-bar legibility -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M358,106 A168,168 0 1,0 326,420 A150,150 0 1,1 358,106 Z" />
-    <!-- Calendar rings -->
+        android:pathData="M340,46 A214,214 0 1,0 326,464 A180,180 0 1,1 340,46 Z" />
+    <!-- Calendar top rings -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M196,110 A18,18 0 0,1 214,128 V152 A18,18 0 0,1 178,152 V128 A18,18 0 0,1 196,110 Z" />
+        android:pathData="M188,68 A22,22 0 0,1 210,90 V126 A22,22 0 0,1 166,126 V90 A22,22 0 0,1 188,68 Z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M298,110 A18,18 0 0,1 316,128 V152 A18,18 0 0,1 280,152 V128 A18,18 0 0,1 298,110 Z" />
-    <!-- Rounded calendar body with date cutouts (transparent cutouts via evenOdd, trimmed around clock gap) -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M164,148 H330 A34,34 0 0,1 364,182 V226 A92,92 0 0,0 240,350 H164 A34,34 0 0,1 130,316 V182 A34,34 0 0,1 164,148 Z M166,190 H194 V220 H166 Z M214,190 H248 V220 H214 Z M268,190 H302 V220 H268 Z M166,236 H194 V266 H166 Z M214,236 H248 V266 H214 Z M166,282 H194 V312 H166 Z M214,282 H248 V312 H214 Z" />
-    <!-- Overlapping clock with transparent hand & tick cutouts -->
+        android:pathData="M312,68 A22,22 0 0,1 334,90 V126 A22,22 0 0,1 290,126 V90 A22,22 0 0,1 312,68 Z" />
+    <!-- Rounded calendar body with bold transparent date cutouts and clock gap -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M332,238 A78,78 0 1,0 332,394 A78,78 0 1,0 332,238 Z M325,270 H339 V309 H372 V323 H325 Z M327,248 H337 V262 H327 Z M327,370 H337 V384 H327 Z M264,311 H278 V321 H264 Z M386,311 H400 V321 H386 Z" />
+        android:pathData="M150,118 H350 A40,40 0 0,1 390,158 V216 A114,114 0 0,0 232,374 H150 A40,40 0 0,1 110,334 V158 A40,40 0 0,1 150,118 Z M154,174 H194 V212 H154 Z M222,174 H262 V212 H222 Z M290,174 H330 V212 H290 Z M154,234 H194 V272 H154 Z M222,234 H262 V272 H222 Z M154,294 H194 V332 H154 Z M222,294 H262 V332 H222 Z" />
+    <!-- Overlapping clock with crisp transparent hands & tick cutouts -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M352,236 A98,98 0 1,0 352,432 A98,98 0 1,0 352,236 Z M343,276 H361 V325 H404 V343 H343 Z M345,250 H359 V266 H345 Z M345,402 H359 V418 H345 Z M268,327 H284 V341 H268 Z M420,327 H436 V341 H420 Z" />
 </vector>
