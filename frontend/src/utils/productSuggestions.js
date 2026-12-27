@@ -1,4 +1,5 @@
 export const DEFAULT_STORAGE_LOCATIONS = [
+  'Personal Care Shelf',
   'Refrigerator',
   'Freezer',
   'Kitchen Shelf',
@@ -10,9 +11,60 @@ export const DEFAULT_STORAGE_LOCATIONS = [
   'Other'
 ];
 
+export const PERSONAL_CARE_SUBCATEGORIES = [
+  'Face Care',
+  'Hair Care',
+  'Body Care',
+  'Oral Care',
+  'Hygiene'
+];
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesKeyword(cleanName, kw) {
+  // Use word-boundary matching so "cream" never matches "face cream", etc.
+  const pattern = new RegExp(`\\b${escapeRegex(kw)}\\b`, 'i');
+  return pattern.test(cleanName);
+}
+
 const CATEGORY_KEYWORD_RULES = [
+  // Personal Care subcategories evaluated BEFORE Dairy Products
   {
-    keywords: ['milk', 'cheese', 'butter', 'yogurt', 'curd', 'paneer', 'cream', 'ghee', 'lassi', 'dairy'],
+    keywords: [
+      'face cream', 'face wash', 'sunscreen', 'moisturizer', 'serum', 'cleanser',
+      'toner', 'night cream', 'day cream', 'eye cream', 'bb cream', 'cc cream',
+      'cold cream', 'skin cream', 'face pack', 'face mask'
+    ],
+    categoryCandidates: ['face care', 'personal care', 'skincare']
+  },
+  {
+    keywords: ['shampoo', 'conditioner', 'hair oil', 'hair serum', 'hair mask', 'hair gel'],
+    categoryCandidates: ['hair care', 'personal care']
+  },
+  {
+    keywords: ['soap', 'body lotion', 'body wash', 'shower gel', 'body butter', 'hand cream', 'foot cream', 'lotion'],
+    categoryCandidates: ['body care', 'personal care']
+  },
+  {
+    keywords: ['toothpaste', 'toothbrush', 'mouthwash', 'dental floss'],
+    categoryCandidates: ['oral care', 'personal care']
+  },
+  {
+    keywords: ['deodorant', 'perfume', 'razor', 'sanitizer', 'sanitary', 'pads', 'tampon', 'wet wipes', 'hygiene'],
+    categoryCandidates: ['hygiene', 'personal care']
+  },
+  {
+    keywords: ['personal care'],
+    categoryCandidates: ['personal care']
+  },
+  // Dairy Products (explicit dairy terms; never bare "cream" without dairy qualifier)
+  {
+    keywords: [
+      'milk', 'cheese', 'butter', 'yogurt', 'curd', 'paneer', 'ghee', 'lassi', 'dairy',
+      'ice cream', 'sour cream', 'whipped cream', 'heavy cream', 'fresh cream', 'cooking cream'
+    ],
     categoryCandidates: ['dairy products', 'dairy']
   },
   {
@@ -28,14 +80,6 @@ const CATEGORY_KEYWORD_RULES = [
     categoryCandidates: ['medicines', 'health']
   },
   {
-    keywords: ['shampoo', 'conditioner', 'soap', 'body wash', 'toothpaste', 'toothbrush', 'deodorant', 'perfume', 'razor', 'sanitizer', 'lotion'],
-    categoryCandidates: ['personal care']
-  },
-  {
-    keywords: ['sunscreen', 'moisturizer', 'serum', 'face wash', 'cleanser', 'skincare'],
-    categoryCandidates: ['skincare', 'personal care', 'cosmetics']
-  },
-  {
     keywords: ['lipstick', 'makeup', 'mascara', 'foundation', 'nail polish', 'cosmetic'],
     categoryCandidates: ['cosmetics', 'personal care']
   },
@@ -48,7 +92,15 @@ const CATEGORY_KEYWORD_RULES = [
     categoryCandidates: ['baby products']
   },
   {
-    keywords: ['rice', 'bread', 'pasta', 'noodles', 'flour', 'atta', 'dal', 'lentil', 'cereal', 'oats', 'sugar', 'salt', 'spice', 'oil', 'biscuit', 'snack', 'egg', 'meat', 'chicken', 'fish', 'food'],
+    keywords: ['bread', 'bun', 'croissant', 'cake', 'pastry', 'muffin', 'bagel', 'toast', 'bakery'],
+    categoryCandidates: ['bakery', 'food']
+  },
+  {
+    keywords: ['rice', 'dal', 'lentil', 'flour', 'atta', 'wheat', 'sugar', 'salt', 'spice', 'oil', 'pasta', 'noodles', 'oats', 'cereal', 'grocery'],
+    categoryCandidates: ['grocery', 'food']
+  },
+  {
+    keywords: ['biscuit', 'snack', 'egg', 'meat', 'chicken', 'fish', 'food'],
     categoryCandidates: ['food']
   }
 ];
@@ -64,8 +116,13 @@ const STORAGE_KEYWORD_RULES = [
     location: 'Medicine Box'
   },
   {
-    keywords: ['shampoo', 'conditioner', 'soap', 'body wash', 'toothpaste', 'toothbrush', 'face wash', 'cleanser', 'razor'],
-    location: 'Bathroom Shelf'
+    keywords: [
+      'face cream', 'face wash', 'sunscreen', 'moisturizer', 'serum', 'cleanser', 'toner',
+      'night cream', 'day cream', 'hand cream', 'shampoo', 'conditioner', 'soap', 'body lotion',
+      'body wash', 'shower gel', 'lotion', 'toothpaste', 'toothbrush', 'mouthwash',
+      'deodorant', 'perfume', 'razor', 'sanitizer', 'hygiene'
+    ],
+    location: 'Personal Care Shelf'
   },
   {
     keywords: ['rice', 'dal', 'lentil', 'flour', 'atta', 'pasta', 'noodles', 'bread', 'oats', 'cereal', 'sugar', 'salt', 'spice', 'oil', 'biscuit', 'snack', 'tea', 'coffee'],
@@ -78,7 +135,7 @@ export function suggestCategoryId(productName, categories = []) {
   if (!cleanName || !Array.isArray(categories) || categories.length === 0) return null;
 
   for (const rule of CATEGORY_KEYWORD_RULES) {
-    if (rule.keywords.some((kw) => cleanName.includes(kw))) {
+    if (rule.keywords.some((kw) => matchesKeyword(cleanName, kw))) {
       for (const candidate of rule.categoryCandidates) {
         const match = categories.find((c) => c.name?.trim().toLowerCase() === candidate);
         if (match) return String(match.id);
@@ -94,7 +151,7 @@ export function suggestStorageLocation(productName, categoryName = '', available
 
   let target = '';
   for (const rule of STORAGE_KEYWORD_RULES) {
-    if (rule.keywords.some((kw) => cleanName.includes(kw))) {
+    if (rule.keywords.some((kw) => matchesKeyword(cleanName, kw))) {
       target = rule.location;
       break;
     }
@@ -105,9 +162,18 @@ export function suggestStorageLocation(productName, categoryName = '', available
       target = 'Refrigerator';
     } else if (cleanCat.includes('medicine') || cleanCat.includes('health')) {
       target = 'Medicine Box';
-    } else if (cleanCat.includes('personal care') || cleanCat.includes('skincare') || cleanCat.includes('cosmetic')) {
-      target = 'Bathroom Shelf';
-    } else if (cleanCat.includes('food') || cleanCat.includes('beverage')) {
+    } else if (
+      cleanCat.includes('personal care') ||
+      cleanCat.includes('face care') ||
+      cleanCat.includes('hair care') ||
+      cleanCat.includes('body care') ||
+      cleanCat.includes('oral care') ||
+      cleanCat.includes('hygiene') ||
+      cleanCat.includes('skincare') ||
+      cleanCat.includes('cosmetic')
+    ) {
+      target = 'Personal Care Shelf';
+    } else if (cleanCat.includes('food') || cleanCat.includes('beverage') || cleanCat.includes('bakery') || cleanCat.includes('grocery')) {
       target = 'Kitchen Shelf';
     }
   }

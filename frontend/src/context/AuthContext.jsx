@@ -40,7 +40,7 @@ function clearUserCaches() {
     localStorage.removeItem('expiry_token');
     localStorage.removeItem('expiry_user');
     Object.keys(localStorage).forEach((k) => {
-      if (k.startsWith('dashboard_cache_')) {
+      if (k.startsWith('dashboard_cache_') || k.startsWith('products_cache_')) {
         localStorage.removeItem(k);
       }
     });
@@ -113,6 +113,12 @@ export function AuthProvider({ children }) {
 
     async function initAuth() {
       try {
+        // Wake Render backend in parallel with Supabase session restoration after inactivity
+        if (hasStoredSupabaseSession() || localStorage.getItem('expiry_token')) {
+          import('../services/api').then(({ default: api }) => {
+            api.get('/health', { timeout: 10000 }).catch(() => {});
+          }).catch(() => {});
+        }
         if (supabase) {
           let { data: { session }, error: sessionErr } = await supabase.auth.getSession();
 

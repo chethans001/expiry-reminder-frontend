@@ -49,7 +49,14 @@ const DEFAULT_CATEGORIES = [
   { id: 9, name: 'Household Products' },
   { id: 10, name: 'Cleaning Products' },
   { id: 11, name: 'Baby Products' },
-  { id: 12, name: 'Other' }
+  { id: 12, name: 'Other' },
+  { id: 13, name: 'Face Care' },
+  { id: 14, name: 'Hair Care' },
+  { id: 15, name: 'Body Care' },
+  { id: 16, name: 'Oral Care' },
+  { id: 17, name: 'Hygiene' },
+  { id: 18, name: 'Bakery' },
+  { id: 19, name: 'Grocery' }
 ];
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -483,11 +490,24 @@ export default function AddEditItemPage() {
                   <option value="" disabled>
                     Select a category
                   </option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={String(c.id)}>
-                      {c.name}
-                    </option>
-                  ))}
+                  {categories
+                    .filter((c) => !['face care', 'hair care', 'body care', 'oral care', 'hygiene', 'personal care'].includes((c.name || '').trim().toLowerCase()))
+                    .map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </option>
+                    ))}
+                  {categories.some((c) => ['face care', 'hair care', 'body care', 'oral care', 'hygiene', 'personal care'].includes((c.name || '').trim().toLowerCase())) && (
+                    <optgroup label="Personal Care">
+                      {categories
+                        .filter((c) => ['personal care', 'face care', 'hair care', 'body care', 'oral care', 'hygiene'].includes((c.name || '').trim().toLowerCase()))
+                        .map((c) => (
+                          <option key={c.id} value={String(c.id)}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  )}
                 </select>
                 {showAddCategory && (
                   <div className="mt-2 flex items-center gap-1.5">

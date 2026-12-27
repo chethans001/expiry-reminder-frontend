@@ -2,16 +2,27 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- Clean monochrome white calendar with symmetric top rings and date cutouts -->
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <!-- Option 2 signature crescent arc (monochrome white) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M358,106 A168,168 0 1,0 326,420 A150,150 0 1,1 358,106 Z" />
+    <!-- Calendar rings -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M196,110 A18,18 0 0,1 214,128 V152 A18,18 0 0,1 178,152 V128 A18,18 0 0,1 196,110 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M298,110 A18,18 0 0,1 316,128 V152 A18,18 0 0,1 280,152 V128 A18,18 0 0,1 298,110 Z" />
+    <!-- Rounded calendar body with date cutouts (transparent cutouts via evenOdd, trimmed around clock gap) -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M7,2C7.55,2 8,2.45 8,3V4.5H14V3C14,2.45 14.45,2 15,2C15.55,2 16,2.45 16,3V4.5H18.5C19.88,4.5 21,5.62 21,7V11.35C20.08,10.81 19.01,10.5 17.85,10.5C14.34,10.5 11.5,13.34 11.5,16.85C11.5,18.01 11.81,19.08 12.35,20H5.5C4.12,20 3,18.88 3,17.5V7C3,5.62 4.12,4.5 5.5,4.5H6V3C6,2.45 6.45,2 7,2ZM5.5,9.5H8V12H5.5V9.5ZM9.75,9.5H12.25V12H9.75V9.5ZM14,9.5H16.5V12H14V9.5ZM5.5,13.75H8V16.25H5.5V13.75ZM9.75,13.75H11.5V16.25H9.75V13.75Z" />
-    <!-- Monochrome white overlapping clock -->
+        android:pathData="M164,148 H330 A34,34 0 0,1 364,182 V226 A92,92 0 0,0 240,350 H164 A34,34 0 0,1 130,316 V182 A34,34 0 0,1 164,148 Z M166,190 H194 V220 H166 Z M214,190 H248 V220 H214 Z M268,190 H302 V220 H268 Z M166,236 H194 V266 H166 Z M214,236 H248 V266 H214 Z M166,282 H194 V312 H166 Z M214,282 H248 V312 H214 Z" />
+    <!-- Overlapping clock with transparent hand & tick cutouts -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M17.5,12C14.74,12 12.5,14.24 12.5,17C12.5,19.76 14.74,22 17.5,22C20.26,22 22.5,19.76 22.5,17C22.5,14.24 20.26,12 17.5,12ZM17.5,14.2C17.91,14.2 18.25,14.54 18.25,14.95V16.55H19.8C20.21,16.55 20.55,16.89 20.55,17.3C20.55,17.71 20.21,18.05 19.8,18.05H17.5C17.09,18.05 16.75,17.71 16.75,17.3V14.95C16.75,14.54 17.09,14.2 17.5,14.2Z" />
+        android:pathData="M332,238 A78,78 0 1,0 332,394 A78,78 0 1,0 332,238 Z M325,270 H339 V309 H372 V323 H325 Z M327,248 H337 V262 H327 Z M327,370 H337 V384 H327 Z M264,311 H278 V321 H264 Z M386,311 H400 V321 H386 Z" />
 </vector>

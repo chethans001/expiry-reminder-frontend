@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { productService } from '../services/productService';
 import { categoryService } from '../services/categoryService';
 import ItemCard from '../components/items/ItemCard';
@@ -23,6 +24,7 @@ import {
 
 const COMMON_LOCATIONS = [
   'All',
+  'Personal Care Shelf',
   'Kitchen',
   'Refrigerator',
   'Freezer',
@@ -36,16 +38,37 @@ const COMMON_LOCATIONS = [
 const PAGE_SIZE = 30;
 
 export default function MyItemsPage() {
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const queryParams = new URLSearchParams(location.search);
 
-  const [items, setItems] = useState([]);
+  const isDefaultFilter =
+    !queryParams.get('search') &&
+    !queryParams.get('category') &&
+    (!queryParams.get('location') || queryParams.get('location') === 'All') &&
+    (!queryParams.get('status') || queryParams.get('status') === 'all');
+
+  const cacheKey = user?.id ? `products_cache_${user.id}` : null;
+  let initialCache = null;
+  if (isDefaultFilter && cacheKey) {
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(parsed?.items)) {
+        initialCache = parsed;
+      }
+    } catch {
+      initialCache = null;
+    }
+  }
+
+  const [items, setItems] = useState(() => initialCache?.items || []);
   const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCache?.items?.length);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [totalCount, setTotalCount] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
+  const [totalCount, setTotalCount] = useState(() => initialCache?.totalCount || 0);
+  const [hasMore, setHasMore] = useState(() => Boolean(initialCache?.hasMore));
   const abortControllerRef = useRef(null);
 
   // Filters state
@@ -104,6 +127,23 @@ export default function MyItemsPage() {
           });
         } else {
           setItems(fetched);
+          if (
+            cacheKey &&
+            !search.trim() &&
+            !selectedCategory &&
+            selectedLocation === 'All' &&
+            selectedStatus === 'all' &&
+            sortBy === 'expiryAsc'
+          ) {
+            try {
+              localStorage.setItem(
+                cacheKey,
+                JSON.stringify({ items: fetched, totalCount: res.totalCount ?? fetched.length, hasMore: Boolean(res.hasMore) })
+              );
+            } catch {
+              // ignore quota errors
+            }
+          }
         }
         setTotalCount(res.totalCount ?? fetched.length);
         setHasMore(Boolean(res.hasMore));
