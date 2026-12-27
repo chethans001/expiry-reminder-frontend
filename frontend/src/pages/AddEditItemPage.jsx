@@ -116,11 +116,19 @@ export default function AddEditItemPage() {
       if (res.success && res.categories?.length > 0) {
         setCategories(res.categories);
         if (!isEditing) {
-          setCategoryId((prev) =>
-            prev && res.categories.some((c) => String(c.id) === prev)
-              ? prev
-              : String(res.categories[0].id)
-          );
+          setCategoryId((prev) => {
+            if (prev && res.categories.some((c) => String(c.id) === prev)) {
+              return prev;
+            }
+            const prevName = DEFAULT_CATEGORIES.find((d) => String(d.id) === String(prev))?.name;
+            if (prevName) {
+              const byName = res.categories.find(
+                (c) => c.name?.trim().toLowerCase() === prevName.toLowerCase()
+              );
+              if (byName) return String(byName.id);
+            }
+            return String(res.categories[0].id);
+          });
         }
       }
     } catch (err) {

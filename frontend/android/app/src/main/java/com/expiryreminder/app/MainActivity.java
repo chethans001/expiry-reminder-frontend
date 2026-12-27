@@ -3,6 +3,7 @@ package com.expiryreminder.app;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ContentResolver;
+import android.content.Intent;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
@@ -32,6 +33,8 @@ public class MainActivity extends BridgeActivity {
 
         // Register Android 8+ notification channel with dedicated expiry reminder sound
         createExpiryNotificationChannel();
+
+        handleNotificationIntent(getIntent(), 1400);
 
         // Disable pinch-to-zoom and zoom controls inside Android WebView only
         if (getBridge() != null && getBridge().getWebView() != null) {
@@ -63,6 +66,31 @@ public class MainActivity extends BridgeActivity {
                     .start();
             }, 1000);
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleNotificationIntent(intent, 250);
+    }
+
+    private void handleNotificationIntent(Intent intent, long delayMs) {
+        if (intent == null) {
+            return;
+        }
+        final String productId = intent.getStringExtra("productId");
+        if (productId == null || productId.trim().isEmpty()) {
+            return;
+        }
+        intent.removeExtra("productId");
+        final String safeId = productId.replaceAll("[^0-9A-Za-z_-]", "");
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                String js = "window.dispatchEvent(new CustomEvent('pushNotificationActionPerformed', { detail: { notification: { data: { productId: '" + safeId + "' } } } }));";
+                getBridge().getWebView().evaluateJavascript(js, null);
+            }
+        }, delayMs);
     }
 
     private void createExpiryNotificationChannel() {

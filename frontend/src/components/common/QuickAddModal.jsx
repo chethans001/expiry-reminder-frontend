@@ -204,13 +204,19 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
       const res = await categoryService.getCategories();
       if (res.success && res.categories?.length > 0) {
         setCategories(res.categories);
-        setFormData((prev) => ({
-          ...prev,
-          categoryId:
-            prev.categoryId && res.categories.some((c) => String(c.id) === prev.categoryId)
-              ? prev.categoryId
-              : String(res.categories[0].id)
-        }));
+        setFormData((prev) => {
+          let nextCategoryId = String(res.categories[0].id);
+          if (prev.categoryId && res.categories.some((c) => String(c.id) === prev.categoryId)) {
+            nextCategoryId = prev.categoryId;
+          } else {
+            const prevName = DEFAULT_CATEGORIES.find((d) => String(d.id) === String(prev.categoryId))?.name;
+            const byName = prevName
+              ? res.categories.find((c) => c.name?.trim().toLowerCase() === prevName.toLowerCase())
+              : null;
+            if (byName) nextCategoryId = String(byName.id);
+          }
+          return { ...prev, categoryId: nextCategoryId };
+        });
       }
     } catch (err) {
       console.error('Failed to load categories, using defaults:', err);
@@ -433,7 +439,7 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
               type="date"
               required
               value={formData.expiryDate}
-              onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
+              onChange={(e) => setFormData((prev) => ({ ...prev, expiryDate: e.target.value }))}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
             />
           </div>
@@ -458,8 +464,9 @@ export default function QuickAddModal({ isOpen, onClose, onItemAdded }) {
             <select
               value={formData.storageLocation}
               onChange={(e) => {
+                const val = e.target.value;
                 setStorageManual(true);
-                setFormData({ ...formData, storageLocation: e.target.value });
+                setFormData((prev) => ({ ...prev, storageLocation: val }));
               }}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm cursor-pointer"
             >
