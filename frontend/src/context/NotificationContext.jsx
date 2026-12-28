@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { notificationService } from '../services/notificationService';
 import { useAuth } from './AuthContext';
 
@@ -9,6 +9,7 @@ export function NotificationProvider({ children }) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const lastFetchedAtRef = useRef(0);
 
   const fetchNotifications = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -16,6 +17,7 @@ export function NotificationProvider({ children }) {
       setLoading(true);
       const res = await notificationService.getNotifications();
       if (res.success) {
+        lastFetchedAtRef.current = Date.now();
         setNotifications(res.notifications || []);
         setUnreadCount(res.unreadCount || 0);
       }
@@ -28,6 +30,7 @@ export function NotificationProvider({ children }) {
 
   useEffect(() => {
     if (!isAuthenticated) {
+      lastFetchedAtRef.current = 0;
       setNotifications([]);
       setUnreadCount(0);
       return undefined;
@@ -42,7 +45,11 @@ export function NotificationProvider({ children }) {
     }, 60000);
 
     const handleVisibilityChange = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible' &&
+        Date.now() - lastFetchedAtRef.current > 15000
+      ) {
         fetchNotifications();
       }
     };

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { notificationService } from '../services/notificationService';
-import { authService } from '../services/authService';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { Capacitor } from '@capacitor/core';
@@ -17,7 +16,6 @@ import {
   Bell,
   Smartphone,
   Globe,
-  Mail,
   Moon,
   Sun,
   CheckCircle2,
@@ -30,12 +28,11 @@ import {
 
 export default function SettingsPage() {
   const { theme, toggleTheme } = useTheme();
-  const { user, updateUser } = useAuth();
+  const { user } = useAuth();
 
   const isNative = Capacitor.isNativePlatform();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [updatingEmail, setUpdatingEmail] = useState(false);
   const [togglingWebPush, setTogglingWebPush] = useState(false);
   const [togglingAndroidPush, setTogglingAndroidPush] = useState(false);
   const [webPushPerm, setWebPushPerm] = useState(
@@ -56,10 +53,8 @@ export default function SettingsPage() {
   });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [email, setEmail] = useState(user?.email || '');
 
   const [pref, setPref] = useState({
-    emailNotifications: true,
     inAppNotifications: true,
     notify30Days: true,
     notify15Days: true,
@@ -69,12 +64,6 @@ export default function SettingsPage() {
     notifyOnExpiry: true,
     notifyAfterExpiry: true
   });
-
-  useEffect(() => {
-    if (user?.email) {
-      setEmail(user.email);
-    }
-  }, [user?.email]);
 
   useEffect(() => {
     loadPreferences();
@@ -109,39 +98,6 @@ export default function SettingsPage() {
 
   const handleToggle = (key) => {
     setPref((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const handleUpdateEmail = async (e) => {
-    e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-
-    try {
-      setUpdatingEmail(true);
-      setError('');
-      setMessage('');
-      try {
-        const res = await authService.updateProfile({ email: cleanEmail });
-        if (res.success && res.user) {
-          updateUser(res.user);
-        } else {
-          updateUser({ email: cleanEmail });
-        }
-      } catch (apiErr) {
-        if (apiErr.response?.data?.message) {
-          throw new Error(apiErr.response.data.message);
-        }
-        updateUser({ email: cleanEmail });
-      }
-      setMessage('Notification email address updated successfully!');
-    } catch (err) {
-      setError(err.message || 'Failed to update email address.');
-    } finally {
-      setUpdatingEmail(false);
-    }
   };
 
   const handleToggleWebPush = async () => {
@@ -270,77 +226,33 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Email Notification Settings Card */}
-      <div className="glass-card p-6 sm:p-8 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <Mail className="w-4 h-4 text-indigo-500" />
-              <span>Email Notification Settings</span>
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Expiry alerts (7 days, 3 days, 1 day before, and on expiry date) are sent here
-            </p>
-          </div>
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold w-fit ${
-              pref.emailNotifications
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                : 'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-            }`}
-          >
-            <span className={`w-2 h-2 rounded-full ${pref.emailNotifications ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-            {pref.emailNotifications ? 'Email Notifications Enabled' : 'Email Notifications Disabled'}
-          </span>
-        </div>
-
-        <form onSubmit={handleUpdateEmail} className="flex flex-col sm:flex-row gap-3">
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="your-email@example.com"
-            className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-          />
-          <div className="flex items-center gap-2">
-            <button
-              type="submit"
-              disabled={updatingEmail}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>{updatingEmail ? 'Updating...' : 'Update Email'}</span>
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Independent Android & Website/Chrome Push Notification Settings */}
+      {/* Platform-Specific Push Notification Settings */}
       <div className="glass-card p-6 sm:p-8 space-y-4">
         <div>
           <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <Bell className="w-4 h-4 text-indigo-500" />
-            <span>Push Notification Devices</span>
+            <span>{isNative ? 'App Notifications' : 'Web Notifications'}</span>
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Control Android app and Chrome/website push notifications independently without affecting email reminders
+            {isNative
+              ? 'Manage push notifications for this Android app'
+              : 'Manage push notifications for this web browser'}
           </p>
         </div>
 
         <div className="space-y-3">
-          {/* A. Android App Notifications */}
-          <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/40 flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-indigo-500 shrink-0" />
-                <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                  Android App Notifications
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {isNative ? (
-                  androidPerm === 'denied' ? (
+          {isNative ? (
+            /* Android App Notifications (APK only) */
+            <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/40 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-4 h-4 text-indigo-500 shrink-0" />
+                  <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                    Android App Notifications
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {androidPerm === 'denied' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium">
                       Blocked in Android settings — allow notifications in your phone&apos;s App Info
                     </span>
@@ -350,51 +262,43 @@ export default function SettingsPage() {
                     </span>
                   ) : (
                     <span>Disabled on this Android device</span>
-                  )
-                ) : devicePushStatus.androidEnabled ? (
-                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                    Active on {devicePushStatus.androidDeviceCount} Android device(s) — manage inside the Android app
-                  </span>
-                ) : (
-                  <span>No Android device registered yet — enable inside the Android app</span>
-                )}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isNative ? androidPushEnabled && androidPerm === 'granted' : devicePushStatus.androidEnabled}
-              onClick={handleToggleAndroidPush}
-              disabled={togglingAndroidPush}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
-                (isNative ? androidPushEnabled && androidPerm === 'granted' : devicePushStatus.androidEnabled)
-                  ? 'bg-indigo-600'
-                  : 'bg-slate-300 dark:bg-slate-700'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
-                  (isNative ? androidPushEnabled && androidPerm === 'granted' : devicePushStatus.androidEnabled)
-                    ? 'translate-x-5'
-                    : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
-
-          {/* B. Website / Chrome Notifications */}
-          <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/40 flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-indigo-500 shrink-0" />
-                <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                  Website / Chrome Notifications
-                </span>
+                  )}
+                </p>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {!isNative ? (
-                  webPushPerm === 'denied' ? (
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={androidPushEnabled && androidPerm === 'granted'}
+                onClick={handleToggleAndroidPush}
+                disabled={togglingAndroidPush}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
+                  androidPushEnabled && androidPerm === 'granted'
+                    ? 'bg-indigo-600'
+                    : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                    androidPushEnabled && androidPerm === 'granted'
+                      ? 'translate-x-5'
+                      : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+          ) : (
+            /* Website / Chrome Notifications (Web only) */
+            <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/60 dark:bg-slate-900/40 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-indigo-500 shrink-0" />
+                  <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                    Website / Chrome Notifications
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {webPushPerm === 'denied' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium">
                       Blocked in browser settings — click the lock/tune icon in your browser address bar to allow
                     </span>
@@ -406,38 +310,32 @@ export default function SettingsPage() {
                     </span>
                   ) : (
                     <span>Disabled in this browser</span>
-                  )
-                ) : devicePushStatus.webEnabled ? (
-                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                    Active on {devicePushStatus.webDeviceCount} browser(s) — manage on the website in Chrome
-                  </span>
-                ) : (
-                  <span>No browser registered yet — enable on the website in Chrome</span>
-                )}
-              </p>
-            </div>
+                  )}
+                </p>
+              </div>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={!isNative ? webPushEnabled && webPushPerm === 'granted' : devicePushStatus.webEnabled}
-              onClick={handleToggleWebPush}
-              disabled={togglingWebPush || (!isNative && webPushPerm === 'unsupported')}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
-                (!isNative ? webPushEnabled && webPushPerm === 'granted' : devicePushStatus.webEnabled)
-                  ? 'bg-indigo-600'
-                  : 'bg-slate-300 dark:bg-slate-700'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
-                  (!isNative ? webPushEnabled && webPushPerm === 'granted' : devicePushStatus.webEnabled)
-                    ? 'translate-x-5'
-                    : 'translate-x-0'
+              <button
+                type="button"
+                role="switch"
+                aria-checked={webPushEnabled && webPushPerm === 'granted'}
+                onClick={handleToggleWebPush}
+                disabled={togglingWebPush || webPushPerm === 'unsupported'}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
+                  webPushEnabled && webPushPerm === 'granted'
+                    ? 'bg-indigo-600'
+                    : 'bg-slate-300 dark:bg-slate-700'
                 }`}
-              />
-            </button>
-          </div>
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                    webPushEnabled && webPushPerm === 'granted'
+                      ? 'translate-x-5'
+                      : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -620,23 +518,6 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={pref.inAppNotifications}
                 onChange={() => handleToggle('inAppNotifications')}
-                className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
-              />
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
-                  Email Reminders (Nodemailer)
-                </span>
-                <span className="text-[11px] text-slate-400">
-                  Receive batched digest email alerts
-                </span>
-              </div>
-              <input
-                type="checkbox"
-                checked={pref.emailNotifications}
-                onChange={() => handleToggle('emailNotifications')}
                 className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
               />
             </div>
