@@ -112,7 +112,7 @@ export default function LandingPage() {
             </Link>
             {!isNative && (
               <a
-                href="https://github.com/chethans001/expiry-reminder-frontend/releases/download/v1.1.0/Expire-reminder.apk"
+                href="https://github.com/chethans001/expiry-reminder-frontend/releases/download/v1.2.0/Expire-reminder.apk"
                 download="Expire-reminder.apk"
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5"
               >
