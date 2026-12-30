@@ -34,7 +34,7 @@ export default function TodayOverview({ user, stats, onQuickAdd }) {
         <div className="flex flex-wrap items-center gap-3">
           {!Capacitor.isNativePlatform() && (
             <a
-              href="https://github.com/chethans001/expiry-reminder-frontend/releases/download/v1.0.0/Expire-reminder.apk"
+              href="https://github.com/chethans001/expiry-reminder-frontend/releases/download/v1.1.0/Expire-reminder.apk"
               download="Expire-reminder.apk"
               className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white font-bold text-xs shadow-lg shadow-black/10 transition active:scale-95"
             >
