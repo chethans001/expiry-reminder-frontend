@@ -10,6 +10,44 @@ let webTokenRegisteredInSession = false;
 let webMessageUnsubscribe = null;
 let nativePushInitialized = false;
 
+const FCM_REG_CACHE_KEY = 'fcm_reg_cache';
+
+function isDeviceRegistrationCached(userId, token, platform) {
+  if (!userId || !token || !platform) return false;
+  try {
+    const raw = localStorage.getItem(FCM_REG_CACHE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    return (
+      parsed?.userId === String(userId) &&
+      parsed?.token === token &&
+      parsed?.platform === platform
+    );
+  } catch {
+    return false;
+  }
+}
+
+function setDeviceRegistrationCache(userId, token, platform) {
+  if (!userId || !token || !platform) return;
+  try {
+    localStorage.setItem(
+      FCM_REG_CACHE_KEY,
+      JSON.stringify({ userId: String(userId), token, platform })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearDeviceRegistrationCache() {
+  try {
+    localStorage.removeItem(FCM_REG_CACHE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function getPrefKey(platform, userId) {
   return `push_pref_${platform}_${userId || 'default'}`;
 }
@@ -72,7 +110,7 @@ export function getFirebaseWebConfigStatus() {
   };
 }
 
-async function registerWebPushTokenInternal({ requestPermission = true } = {}) {
+async function registerWebPushTokenInternal({ requestPermission = true, userId = null } = {}) {
   if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
     const msg = 'Browser does not support Notifications or Service Workers.';
     console.warn('[WebPush]', msg);
@@ -149,15 +187,18 @@ async function registerWebPushTokenInternal({ requestPermission = true } = {}) {
         return { success: false, permission, message: msg };
       }
 
-      console.info('[WebPush] Browser FCM token generated. Registering with backend...');
+      console.info('[WebPush] Browser FCM token generated.');
       localStorage.setItem('fcm_web_token', token);
 
-      try {
-        await notificationService.registerDeviceToken(token, 'web');
-      } catch (apiErr) {
-        const msg = apiErr?.response?.data?.message || apiErr?.message || 'Backend device registration failed.';
-        console.error('[WebPush] Backend registration failed:', msg);
-        return { success: false, permission, message: `Backend registration failed: ${msg}` };
+      if (!isDeviceRegistrationCached(userId, token, 'web')) {
+        try {
+          await notificationService.registerDeviceToken(token, 'web');
+          setDeviceRegistrationCache(userId, token, 'web');
+        } catch (apiErr) {
+          const msg = apiErr?.response?.data?.message || apiErr?.message || 'Backend device registration failed.';
+          console.error('[WebPush] Backend registration failed:', msg);
+          return { success: false, permission, message: `Backend registration failed: ${msg}` };
+        }
       }
 
       webTokenRegisteredInSession = true;
@@ -210,7 +251,7 @@ export async function requestAndRegisterWebPush(userId) {
     return { success: false, message: 'Use Android app notification settings on native devices.' };
   }
   setPlatformPushEnabled('web', userId, true);
-  return registerWebPushTokenInternal({ requestPermission: true });
+  return registerWebPushTokenInternal({ requestPermission: true, userId });
 }
 
 export async function disableWebPush(userId) {
@@ -220,6 +261,7 @@ export async function disableWebPush(userId) {
 
   setPlatformPushEnabled('web', userId, false);
   webTokenRegisteredInSession = false;
+  clearDeviceRegistrationCache();
 
   try {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
@@ -270,7 +312,7 @@ async function initWebPushNotifications(userId) {
   if (!isPlatformPushEnabled('web', userId)) {
     return () => {};
   }
-  await registerWebPushTokenInternal({ requestPermission: true });
+  await registerWebPushTokenInternal({ requestPermission: true, userId });
 
   const handleVisibilityChange = () => {
     if (
@@ -280,7 +322,7 @@ async function initWebPushNotifications(userId) {
       Notification.permission === 'granted' &&
       !webTokenRegisteredInSession
     ) {
-      registerWebPushTokenInternal({ requestPermission: false });
+      registerWebPushTokenInternal({ requestPermission: false, userId });
     }
   };
 
@@ -366,6 +408,7 @@ export async function enableAndroidPush(userId) {
     }
     if (permStatus.receive !== 'granted') {
       setPlatformPushEnabled('android', userId, false);
+  clearDeviceRegistrationCache();
       return {
         success: false,
         permission: permStatus.receive,
@@ -391,6 +434,7 @@ export async function disableAndroidPush(userId) {
   }
 
   setPlatformPushEnabled('android', userId, false);
+  clearDeviceRegistrationCache();
   const existingToken = localStorage.getItem('fcm_token');
   if (existingToken) {
     try {
@@ -461,10 +505,14 @@ export async function initPushNotifications(userId) {
     const regHandle = await PushNotifications.addListener('registration', async (token) => {
       if (token?.value) {
         localStorage.setItem('fcm_token', token.value);
-        try {
-          await notificationService.registerDeviceToken(token.value, Capacitor.getPlatform());
-        } catch (err) {
-          console.warn('Failed to register FCM token with backend:', err?.message || err);
+        const platform = Capacitor.getPlatform();
+        if (!isDeviceRegistrationCached(userId, token.value, platform)) {
+          try {
+            await notificationService.registerDeviceToken(token.value, platform);
+            setDeviceRegistrationCache(userId, token.value, platform);
+          } catch (err) {
+            console.warn('Failed to register FCM token with backend:', err?.message || err);
+          }
         }
       }
       window.dispatchEvent(new CustomEvent('fcmTokenRegistered', { detail: { registered: true, platform: 'android' } }));

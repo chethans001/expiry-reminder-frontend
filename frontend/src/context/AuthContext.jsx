@@ -39,6 +39,7 @@ function clearUserCaches() {
   try {
     localStorage.removeItem('expiry_token');
     localStorage.removeItem('expiry_user');
+    localStorage.removeItem('fcm_reg_cache');
     Object.keys(localStorage).forEach((k) => {
       if (k.startsWith('dashboard_cache_') || k.startsWith('products_cache_')) {
         localStorage.removeItem(k);
@@ -152,19 +153,7 @@ export function AuthProvider({ children }) {
               !isJwtUnexpired(existingToken) || existingToken === session.access_token;
 
             if (needsBackendSync) {
-              // If we have a valid Supabase session + saved user profile, render shell immediately while Render syncs in background
-              if (savedUserRaw) {
-                try {
-                  const parsedUser = JSON.parse(savedUserRaw);
-                  if (parsedUser?.id) {
-                    setUser(parsedUser);
-                    setToken(session.access_token);
-                    setLoading(false);
-                  }
-                } catch {
-                  // ignore parse error
-                }
-              }
+              // Wait for fresh backend JWT before setting token so protected APIs never fire with an expired JWT
               try {
                 await syncSessionWithBackend(session);
               } catch (syncErr) {
@@ -176,7 +165,7 @@ export function AuthProvider({ children }) {
                   setUser(null);
                 }
               }
-            } else {
+            } else if (!savedUserRaw) {
               try {
                 const res = await authService.getProfile();
                 if (isMounted && res?.success && res?.user) {
@@ -191,8 +180,7 @@ export function AuthProvider({ children }) {
                     console.warn('Backend session re-sync failed:', syncErr.message);
                     const status = syncErr?.status ?? syncErr?.response?.status;
                     if (isMounted && (status === 401 || status === 403)) {
-                      localStorage.removeItem('expiry_token');
-                      localStorage.removeItem('expiry_user');
+                      clearUserCaches();
                       setToken(null);
                       setUser(null);
                     }

@@ -66,10 +66,14 @@ export default function MyItemsPage() {
   const [items, setItems] = useState(() => initialCache?.items || []);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(() => !initialCache?.items?.length);
+  const [revalidating, setRevalidating] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [totalCount, setTotalCount] = useState(() => initialCache?.totalCount || 0);
   const [hasMore, setHasMore] = useState(() => Boolean(initialCache?.hasMore));
   const abortControllerRef = useRef(null);
+  const hasItemsRef = useRef(Boolean(initialCache?.items?.length));
+  const mutationVersionRef = useRef(0);
+  const prevUserIdRef = useRef(user?.id);
 
   // Filters state
   const [search, setSearch] = useState(queryParams.get('search') || '');
@@ -94,6 +98,27 @@ export default function MyItemsPage() {
     }
   }, []);
 
+  const persistDefaultCache = useCallback((nextItems, nextTotalCount, nextHasMore) => {
+    if (
+      !cacheKey ||
+      search.trim() ||
+      selectedCategory ||
+      selectedLocation !== 'All' ||
+      selectedStatus !== 'all' ||
+      sortBy !== 'expiryAsc'
+    ) {
+      return;
+    }
+    try {
+      localStorage.setItem(
+        cacheKey,
+        JSON.stringify({ items: nextItems, totalCount: nextTotalCount, hasMore: Boolean(nextHasMore), cachedAt: Date.now() })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [cacheKey, search, selectedCategory, selectedLocation, selectedStatus, sortBy]);
+
   const loadItems = useCallback(async (appendOffset = 0) => {
     const isAppend = appendOffset > 0;
     if (!isAppend && abortControllerRef.current) {
@@ -105,8 +130,12 @@ export default function MyItemsPage() {
     }
 
     try {
-      if (isAppend) setLoadingMore(true);
-      else setLoading(true);
+      if (isAppend) {
+        setLoadingMore(true);
+      } else {
+        setRevalidating(true);
+        if (!hasItemsRef.current) setLoading(true);
+      }
 
       const params = {
         search: search.trim() || undefined,
@@ -117,9 +146,17 @@ export default function MyItemsPage() {
         limit: PAGE_SIZE,
         offset: appendOffset
       };
+      const startVersion = mutationVersionRef.current;
       const res = await productService.getItems(params, controller.signal);
       if (res.success && !controller.signal.aborted) {
+        if (!isAppend && mutationVersionRef.current !== startVersion) {
+          loadItems(0);
+          return;
+        }
         const fetched = res.items || [];
+        const nextTotal = res.totalCount ?? fetched.length;
+        const nextHasMore = Boolean(res.hasMore);
+        hasItemsRef.current = fetched.length > 0;
         if (isAppend) {
           setItems((prev) => {
             const seen = new Set(prev.map((p) => p.id));
@@ -127,26 +164,10 @@ export default function MyItemsPage() {
           });
         } else {
           setItems(fetched);
-          if (
-            cacheKey &&
-            !search.trim() &&
-            !selectedCategory &&
-            selectedLocation === 'All' &&
-            selectedStatus === 'all' &&
-            sortBy === 'expiryAsc'
-          ) {
-            try {
-              localStorage.setItem(
-                cacheKey,
-                JSON.stringify({ items: fetched, totalCount: res.totalCount ?? fetched.length, hasMore: Boolean(res.hasMore) })
-              );
-            } catch {
-              // ignore quota errors
-            }
-          }
+          persistDefaultCache(fetched, nextTotal, nextHasMore);
         }
-        setTotalCount(res.totalCount ?? fetched.length);
-        setHasMore(Boolean(res.hasMore));
+        setTotalCount(nextTotal);
+        setHasMore(nextHasMore);
       }
     } catch (err) {
       if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return;
@@ -154,26 +175,59 @@ export default function MyItemsPage() {
     } finally {
       if (!controller.signal.aborted) {
         setLoading(false);
+        setRevalidating(false);
         setLoadingMore(false);
       }
     }
-  }, [search, selectedCategory, selectedLocation, selectedStatus, sortBy]);
+  }, [search, selectedCategory, selectedLocation, selectedStatus, sortBy, persistDefaultCache]);
+
+  // Reset/restore per-user cache safely only when user account changes
+  useEffect(() => {
+    if (prevUserIdRef.current === user?.id) return;
+    prevUserIdRef.current = user?.id;
+    if (!user?.id) {
+      hasItemsRef.current = false;
+      setItems([]);
+      setTotalCount(0);
+      setHasMore(false);
+      return;
+    }
+    if (isDefaultFilter && cacheKey) {
+      try {
+        const raw = localStorage.getItem(cacheKey);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(parsed?.items)) {
+          hasItemsRef.current = parsed.items.length > 0;
+          setItems(parsed.items);
+          setTotalCount(parsed.totalCount ?? parsed.items.length);
+          setHasMore(Boolean(parsed.hasMore));
+          setLoading(false);
+          return;
+        }
+      } catch {
+        // ignore parse errors
+      }
+    }
+    hasItemsRef.current = false;
+    setItems([]);
+  }, [user?.id, cacheKey, isDefaultFilter]);
 
   useEffect(() => {
     loadCategories();
   }, [loadCategories]);
 
   useEffect(() => {
+    const delayMs = search.trim() ? 180 : 0;
     const timer = setTimeout(() => {
       loadItems(0);
-    }, 180);
+    }, delayMs);
     return () => {
       clearTimeout(timer);
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
     };
-  }, [loadItems]);
+  }, [loadItems, search]);
 
   useEffect(() => {
     const handleItemAdded = () => loadItems(0);
@@ -183,8 +237,16 @@ export default function MyItemsPage() {
 
   const handleToggleFavorite = async (id) => {
     try {
-      await productService.toggleFavorite(id);
-      loadItems();
+      const res = await productService.toggleFavorite(id);
+      mutationVersionRef.current += 1;
+      const nextFav = res?.isFavorite;
+      setItems((prev) => {
+        const updated = prev.map((it) =>
+          it.id === id ? { ...it, isFavorite: typeof nextFav === 'boolean' ? nextFav : !it.isFavorite } : it
+        );
+        persistDefaultCache(updated, totalCount, hasMore);
+        return updated;
+      });
     } catch (err) {
       console.error(err);
     }
@@ -192,8 +254,16 @@ export default function MyItemsPage() {
 
   const handleUseItem = async (id) => {
     try {
-      await productService.useItem(id);
-      loadItems();
+      const res = await productService.useItem(id);
+      mutationVersionRef.current += 1;
+      const nextCount = res?.useCount;
+      setItems((prev) => {
+        const updated = prev.map((it) =>
+          it.id === id ? { ...it, useCount: typeof nextCount === 'number' ? nextCount : (it.useCount || 0) + 1 } : it
+        );
+        persistDefaultCache(updated, totalCount, hasMore);
+        return updated;
+      });
     } catch (err) {
       console.error(err);
     }
@@ -201,11 +271,20 @@ export default function MyItemsPage() {
 
   const handleConfirmDelete = async () => {
     if (!itemToDelete) return;
+    const deletedId = itemToDelete.id;
     try {
       setDeleting(true);
-      await productService.deleteItem(itemToDelete.id);
+      await productService.deleteItem(deletedId);
+      mutationVersionRef.current += 1;
       setItemToDelete(null);
-      loadItems();
+      const nextTotal = Math.max(0, totalCount - 1);
+      setTotalCount(nextTotal);
+      setItems((prev) => {
+        const updated = prev.filter((it) => it.id !== deletedId);
+        hasItemsRef.current = updated.length > 0;
+        persistDefaultCache(updated, nextTotal, hasMore);
+        return updated;
+      });
     } catch (err) {
       console.error(err);
     } finally {
@@ -229,8 +308,14 @@ export default function MyItemsPage() {
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             My Household Items
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Tracking {totalCount} product(s) in your home
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2">
+            <span>Tracking {totalCount} product(s) in your home</span>
+            {revalidating && items.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-indigo-500">
+                <RefreshCw className="w-3 h-3 animate-spin" />
+                <span>Syncing...</span>
+              </span>
+            )}
           </p>
         </div>
 

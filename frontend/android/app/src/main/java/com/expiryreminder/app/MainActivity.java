@@ -57,14 +57,14 @@ public class MainActivity extends BridgeActivity {
                 }
                 splashOverlay.animate()
                     .alpha(0f)
-                    .setDuration(250)
+                    .setDuration(150)
                     .withEndAction(() -> {
                         if (splashOverlay.getParent() instanceof ViewGroup) {
                             ((ViewGroup) splashOverlay.getParent()).removeView(splashOverlay);
                         }
                     })
                     .start();
-            }, 1000);
+            }, 350);
         }
     }
 

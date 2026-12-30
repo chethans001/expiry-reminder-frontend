@@ -74,16 +74,19 @@ function AppLayout() {
     let cleanup = () => {};
     let cancelled = false;
 
-    initPushNotifications(user?.id).then((fn) => {
-      if (cancelled) {
-        fn();
-      } else {
-        cleanup = fn;
-      }
-    });
+    const timerId = setTimeout(() => {
+      initPushNotifications(user?.id).then((fn) => {
+        if (cancelled) {
+          fn();
+        } else {
+          cleanup = fn;
+        }
+      });
+    }, 1500);
 
     return () => {
       cancelled = true;
+      clearTimeout(timerId);
       cleanup();
     };
   }, [isAuthenticated, user?.id]);

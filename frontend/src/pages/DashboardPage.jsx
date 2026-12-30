@@ -53,6 +53,8 @@ export default function DashboardPage() {
   const [deleting, setDeleting] = useState(false);
   const abortControllerRef = useRef(null);
   const hasDataRef = useRef(Boolean(cachedEntry?.data));
+  const mutationVersionRef = useRef(0);
+  const prevUserIdRef = useRef(user?.id);
 
   const fetchDashboardData = useCallback(async () => {
     if (abortControllerRef.current) {
@@ -66,8 +68,14 @@ export default function DashboardPage() {
       if (!hasDataRef.current) {
         setLoading(true);
       }
+      const startVersion = mutationVersionRef.current;
       const res = await reportService.getDashboardOverview(controller.signal);
       if (res?.success && !controller.signal.aborted) {
+        if (mutationVersionRef.current !== startVersion) {
+          // A newer user mutation occurred while this fetch was in-flight; avoid overwriting with stale data
+          fetchDashboardData();
+          return;
+        }
         hasDataRef.current = true;
         setData(res);
         setIsShowingCached(false);
@@ -97,6 +105,23 @@ export default function DashboardPage() {
   }, [user?.id]);
 
   useEffect(() => {
+    if (prevUserIdRef.current === user?.id) return;
+    prevUserIdRef.current = user?.id;
+    const nextCache = readDashboardCache(user?.id);
+    if (nextCache?.data) {
+      hasDataRef.current = true;
+      setData(nextCache.data);
+      setIsShowingCached(true);
+      setLoading(false);
+    } else {
+      hasDataRef.current = false;
+      setData(null);
+      setIsShowingCached(false);
+      setLoading(true);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
     fetchDashboardData();
 
     const handleItemAdded = () => {
@@ -119,10 +144,48 @@ export default function DashboardPage() {
     };
   }, [fetchDashboardData]);
 
+  const updateDashboardCache = (nextData) => {
+    if (user?.id && nextData) {
+      try {
+        localStorage.setItem(
+          `dashboard_cache_${user.id}`,
+          JSON.stringify({ data: nextData, cachedAt: Date.now() })
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+  };
+
   const handleToggleFavorite = async (id) => {
     try {
-      await productService.toggleFavorite(id);
-      fetchDashboardData();
+      const res = await productService.toggleFavorite(id);
+      mutationVersionRef.current += 1;
+      const nextFav = res?.isFavorite;
+      setData((prev) => {
+        if (!prev) return prev;
+        const existingItem =
+          prev.recentlyAdded?.find((it) => it.id === id) ||
+          prev.upcomingReminders?.find((it) => it.id === id) ||
+          prev.urgentAlerts?.find((it) => it.id === id);
+        const resolvedFav = typeof nextFav === 'boolean' ? nextFav : !existingItem?.isFavorite;
+        const favDelta = existingItem && existingItem.isFavorite !== resolvedFav ? (resolvedFav ? 1 : -1) : 0;
+        const patchList = (list) =>
+          Array.isArray(list)
+            ? list.map((it) => (it.id === id ? { ...it, isFavorite: resolvedFav } : it))
+            : list;
+        const next = {
+          ...prev,
+          stats: prev.stats && favDelta !== 0
+            ? { ...prev.stats, favoriteItems: Math.max(0, (prev.stats.favoriteItems || 0) + favDelta) }
+            : prev.stats,
+          recentlyAdded: patchList(prev.recentlyAdded),
+          upcomingReminders: patchList(prev.upcomingReminders),
+          urgentAlerts: patchList(prev.urgentAlerts)
+        };
+        updateDashboardCache(next);
+        return next;
+      });
     } catch (err) {
       console.error(err);
     }
@@ -130,8 +193,26 @@ export default function DashboardPage() {
 
   const handleUseItem = async (id) => {
     try {
-      await productService.useItem(id);
-      fetchDashboardData();
+      const res = await productService.useItem(id);
+      mutationVersionRef.current += 1;
+      const nextCount = res?.useCount;
+      setData((prev) => {
+        if (!prev) return prev;
+        const patchList = (list) =>
+          Array.isArray(list)
+            ? list.map((it) =>
+                it.id === id ? { ...it, useCount: typeof nextCount === 'number' ? nextCount : (it.useCount || 0) + 1 } : it
+              )
+            : list;
+        const next = {
+          ...prev,
+          recentlyAdded: patchList(prev.recentlyAdded),
+          upcomingReminders: patchList(prev.upcomingReminders),
+          urgentAlerts: patchList(prev.urgentAlerts)
+        };
+        updateDashboardCache(next);
+        return next;
+      });
     } catch (err) {
       console.error(err);
     }
@@ -139,10 +220,27 @@ export default function DashboardPage() {
 
   const handleConfirmDelete = async () => {
     if (!itemToDelete) return;
+    const deletedId = itemToDelete.id;
     try {
       setDeleting(true);
-      await productService.deleteItem(itemToDelete.id);
+      await productService.deleteItem(deletedId);
+      mutationVersionRef.current += 1;
       setItemToDelete(null);
+      setData((prev) => {
+        if (!prev) return prev;
+        const filterList = (list) => (Array.isArray(list) ? list.filter((it) => it.id !== deletedId) : list);
+        const next = {
+          ...prev,
+          stats: prev.stats
+            ? { ...prev.stats, totalItems: Math.max(0, (prev.stats.totalItems || 1) - 1) }
+            : prev.stats,
+          recentlyAdded: filterList(prev.recentlyAdded),
+          upcomingReminders: filterList(prev.upcomingReminders),
+          urgentAlerts: filterList(prev.urgentAlerts)
+        };
+        updateDashboardCache(next);
+        return next;
+      });
       fetchDashboardData();
     } catch (err) {
       console.error(err);
