@@ -87,26 +87,26 @@ export default function TrashPage() {
           {items.map((item) => (
             <div
               key={item.id}
-              className="p-4 rounded-2xl glass-card border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-4"
+              className="p-4 rounded-2xl glass-card border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4"
             >
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
                   {item.name}
                 </h3>
-                <div className="flex items-center gap-3 text-xs text-slate-400 mt-1">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-400 mt-1">
                   <span>Category: {item.category?.name || 'General'}</span>
-                  <span>•</span>
+                  <span aria-hidden="true">•</span>
                   <span>Location: {item.storageLocation || 'Kitchen'}</span>
-                  <span>•</span>
+                  <span aria-hidden="true">•</span>
                   <span>Expiry: {formatDisplayDate(item.expiryDate)}</span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 w-full sm:w-auto sm:shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/80">
                 <button
                   onClick={() => handleRestore(item.id)}
                   disabled={actionLoading}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 text-indigo-600 dark:text-indigo-400 text-xs font-semibold transition flex items-center gap-1.5"
+                  className="flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 text-indigo-600 dark:text-indigo-400 text-xs font-semibold transition flex items-center gap-1.5"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Restore</span>
@@ -114,7 +114,7 @@ export default function TrashPage() {
                 <button
                   onClick={() => setItemToDelete(item)}
                   disabled={actionLoading}
-                  className="px-3 py-1.5 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition flex items-center gap-1.5"
+                  className="flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Forever</span>
